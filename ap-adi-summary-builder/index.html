@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AP / ADI Summary Builder</title>
+<style>
+  @font-face { font-family: "Schibsted Grotesk"; font-style: normal; font-weight: 400 900; font-display: swap;
+    src: url("../fonts/schibsted-grotesk-latin.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Schibsted Grotesk"; font-style: normal; font-weight: 400 900; font-display: swap;
+    src: url("../fonts/schibsted-grotesk-latin-ext.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+  :root {
+    --canvas: #E8E8E6; --surface: #FFFFFF; --ink: #000; --ink-2: #4A4A47; --line: #8E8E88; --rule: #C9C9C4; --line-soft: #DEDEDA;
+    --desk: #D3D3CE; --hi: #FFE14D; --gap: #B3261E; --focus: #2357D9;
+    --r-field: 12px; --r-card: 20px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font: 15px/1.45 "Schibsted Grotesk", system-ui, sans-serif; color: var(--ink); background: var(--canvas);
+    display: grid; grid-template-columns: minmax(460px, 1.1fr) minmax(0, 1fr); height: 100vh;
+  }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  ::selection { background: var(--hi); color: #000; }
+  input, textarea, [contenteditable] { caret-color: var(--focus); accent-color: #000; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:disabled { cursor: default; }
+  [hidden] { display: none !important; }
+
+  /* fields */
+  .field { margin-top: 14px; }
+  .field > label, .label { display: block; font-size: 13.5px; font-weight: 600; margin-bottom: 6px; }
+  .req { color: var(--gap); font-weight: 500; font-size: 12.5px; margin-left: 6px; }
+  input[type=text], input[type=url], textarea, select, .rich {
+    width: 100%; font: inherit; color: inherit; background: var(--surface);
+    border: 1px solid var(--line); border-radius: var(--r-field); padding: 10px 12px; min-height: 44px;
+  }
+  input:hover, textarea:hover, select:hover, .rich:hover { border-color: #9E9E99; }
+  textarea { min-height: 76px; resize: vertical; }
+  ::placeholder { color: #75756F; }
+  [aria-invalid="true"] { border-color: var(--gap) !important; }
+  .err { display: block; color: var(--gap); font-size: 12.5px; margin-top: 5px; }
+  .hint { display: block; color: var(--ink-2); font-size: 12.5px; margin-top: 5px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .check { display: flex; gap: 8px; align-items: center; font-size: 14px; margin-top: 14px; }
+  .off { opacity: .4; }
+
+  /* rich text with links */
+  .rich-wrap { position: relative; }
+  .rich { line-height: 1.45; padding-right: 80px; }
+  .rich:empty::before { content: attr(data-ph); color: #75756F; pointer-events: none; }
+  .rich a { color: var(--focus); text-decoration: underline; text-underline-offset: 2px; }
+  .mini {
+    position: absolute; right: 7px; top: 7px; height: 30px; padding: 0 10px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--canvas); font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 5px;
+  }
+  .mini:hover { background: #DCDCD8; }
+  .mini svg.i { width: 15px; height: 15px; }
+  .linkrow { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .linkrow input { flex: 1 1 220px; }
+
+  /* pill controls */
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 16px; border-radius: 999px;
+    border: 1px solid var(--ink); background: var(--surface); font-weight: 600; font-size: 14px; white-space: nowrap;
+  }
+  .pill:hover { background: #F0F0EC; }
+  .pill.solid { background: #000; color: #fff; }
+  .pill.solid:hover { background: #2B2B2B; }
+  .pill.ghost { border-color: var(--line); }
+  .seg { display: inline-flex; padding: 3px; gap: 3px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
+  .seg label { position: relative; padding: 7px 16px; border-radius: 999px; cursor: pointer; font-size: 14px; font-weight: 500; white-space: nowrap; color: var(--ink-2); }
+  .seg label:hover { color: #000; background: #F0F0EC; }
+  .seg input { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+  .seg label:has(input:checked) { background: #000; color: #fff; font-weight: 600; }
+  .seg label:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 1px; }
+  .seg.find label:has(input[value="1"]:checked) { background: var(--hi); color: #000; box-shadow: inset 0 0 0 1px #000; }
+  .seg:has(input:disabled) { opacity: .45; }
+  .seg:has(input:disabled) label { cursor: not-allowed; }
+
+  /* ---------- work column ---------- */
+  #form { overflow-y: auto; padding: 22px 40px 64px; }
+  .topbar { display: flex; align-items: center; gap: 12px; padding-bottom: 18px; border-bottom: 1px solid var(--rule); }
+  .tag { border: 1px solid var(--ink); border-radius: 6px; padding: 2px 8px; font-size: 13px; font-weight: 600; }
+  .topbar strong { flex: 1; font-size: 15px; }
+  .step { padding: 30px 0 28px; border-bottom: 1px solid var(--rule); }
+  .step:last-of-type { border-bottom: 0; }
+  .step-head { display: flex; align-items: baseline; gap: 16px; margin-bottom: 18px; }
+  /* outlined = still has empty fields, solid = done, yellow = holds a finding */
+  .step-num { font-size: 40px; line-height: .8; font-weight: 900; color: transparent; -webkit-text-stroke: 1.5px #000; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+  .step[data-state="done"] .step-num { color: #000; }
+  .step[data-state="finding"] .step-num { color: var(--hi); }
+  .step-head h2 { margin: 0; flex: 1; font-size: 26px; line-height: 1; font-weight: 900; letter-spacing: -0.02em; text-transform: uppercase; }
+  .step-left { font-size: 13px; font-weight: 600; color: var(--gap); border: 1px solid currentColor; border-radius: 999px; padding: 2px 10px; }
+  .setup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 24px; }
+  .setup .note { color: var(--ink-2); font-size: 12.5px; margin: 6px 0 0; }
+
+  .rel-row { display: grid; grid-template-columns: 78px 1.3fr 1.3fr 44px; gap: 10px; align-items: start; margin-bottom: 10px; }
+  .rel-tag { height: 44px; display: grid; place-items: center; border-radius: 999px; background: var(--surface); border: 1px solid var(--line-soft);
+    font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+  .rel-add { display: flex; gap: 8px; flex-wrap: wrap; }
+  /* the one "remove" control, used for relatives, counts and findings */
+  .rm { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); display: grid; place-items: center; padding: 0; }
+  .rm:hover { border-color: var(--gap); color: var(--gap); }
+  .rm:disabled { opacity: .4; border-color: var(--line); color: var(--ink-2); }
+  .rm.sm { width: 36px; height: 36px; }
+  .rm.sm svg.i { width: 15px; height: 15px; }
+
+  /* sites */
+  .sites { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sites { gap: 10px; }
+  .site {
+    position: relative; width: 52px; height: 52px; border-radius: 50%; padding: 0; flex: none;
+    border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center;
+  }
+  .site:hover { border-color: #000; }
+  .site img { width: 26px; height: 26px; border-radius: 6px; }
+  /* no logo found: the site's name sits in the circle instead */
+  .site .letter { width: 44px; font-size: 10px; line-height: 1.1; font-weight: 700; text-align: center; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .site .count { position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; border-radius: 10px; background: #000; color: #fff;
+    font-size: 12px; display: grid; place-items: center; padding: 0 5px; font-weight: 600; box-shadow: 0 0 0 2px var(--canvas); }
+  .site.has { border-color: #000; box-shadow: inset 0 0 0 1px #000; }
+  .site.add { border-style: dashed; color: var(--ink-2); }
+  .hint-line { color: var(--ink-2); font-size: 13px; margin: 10px 0 0; text-wrap: pretty; }
+
+  /* finding tabs + editor */
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 22px 0 12px; }
+  .tabs:empty { display: none; }
+  .tab {
+    display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 6px 10px 6px 10px; text-align: left;
+    border: 1px solid var(--line); border-radius: 14px; background: transparent; color: var(--ink-2);
+  }
+  .tab img, .tab .letter { width: 20px; height: 20px; border-radius: 5px; }
+  .tab .letter { display: grid; place-items: center; background: var(--surface); font-size: 11px; font-weight: 700; }
+  .tab { gap: 6px; padding: 6px 8px 6px 10px; }
+  .tab img, .tab .letter { width: 24px; height: 24px; }
+  .tab .tcount { min-width: 22px; height: 22px; border-radius: 11px; padding: 0 6px; display: grid; place-items: center;
+    font-size: 12px; font-weight: 700; background: var(--canvas); color: #000; }
+  .tab[aria-selected="true"] .tcount { background: #fff; }
+  .tab[aria-selected="true"] { background: #000; border-color: #000; color: #D6D6D2; }
+  .tab[aria-selected="true"] b { color: #fff; }
+  .tab:hover { border-color: #000; }
+  .tab .dotgap { width: 8px; height: 8px; border-radius: 50%; background: var(--gap); box-shadow: 0 0 0 2px var(--surface); }
+  .editor { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 22px 24px 18px; }
+  .editor.empty { margin-top: 22px; color: var(--ink-2); text-align: center; padding: 48px 24px; }
+  .ed-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .ed-head img, .ed-head .letter { width: 30px; height: 30px; border-radius: 8px; }
+  .ed-head .letter { display: grid; place-items: center; background: var(--canvas); font-weight: 700; }
+  .ed-head h3 { margin: 0; flex: 1; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+  .ed-kind { margin-top: 14px; }
+  .sub-pager { display: flex; align-items: center; gap: 10px; margin-right: auto; padding: 6px; border-radius: 999px; background: var(--canvas); width: fit-content; }
+  .sub-pager span { font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; padding: 0 4px; }
+  .sub-pager b { color: #000; font-weight: 600; }
+  .ed-kind .seg { flex-wrap: wrap; border-radius: 22px; }
+  .ed-tools { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; align-items: center; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+  .text-btn { background: none; border: 0; padding: 6px 8px; border-radius: 8px; font-size: 13.5px; font-weight: 500; color: var(--ink-2); }
+  .text-btn:hover { color: #000; background: var(--canvas); }
+  .text-btn:disabled { color: #A2A29C; background: none; }
+  .text-btn.danger:hover { color: var(--gap); }
+  details.more { margin-top: 18px; border-top: 1px solid var(--line-soft); padding-top: 10px; }
+  details.more summary { cursor: pointer; font-size: 14px; font-weight: 600; padding: 4px 0; }
+
+  /* tick-box rows (information type) */
+  fieldset.infos { border: 0; padding: 0; margin-left: 0; margin-right: 0; }
+  fieldset.infos legend { padding: 0; }
+  .ticks { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ticks label { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px 0 10px; border: 1px solid var(--line);
+    border-radius: 999px; background: var(--surface); font-size: 14px; font-weight: 500; cursor: pointer; }
+  .ticks label:hover { border-color: #000; }
+  .ticks input { width: 18px; height: 18px; margin: 0; }
+  .ticks label:has(input:checked) { border-color: #000; box-shadow: inset 0 0 0 1px #000; font-weight: 600; }
+  .ticks label:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  fieldset.arrest > input, fieldset.arrest .row2 { margin-top: 10px; }
+  fieldset.arrest .row2 { gap: 10px; }
+
+  /* site suggestions in the Add a site dialog */
+  /* floats over the dialog instead of pushing it taller */
+  #siteDlg { overflow: visible; }
+  #siteDlg .field:has(#siteSuggest) { position: relative; }
+  .suggest { position: absolute; left: 0; right: 0; top: 100%; z-index: 10; list-style: none; margin: 6px 0 0; padding: 6px; max-height: 260px; overflow-y: auto;
+    border: 1px solid var(--line); border-radius: var(--r-field); background: var(--surface); box-shadow: 0 12px 28px rgba(0,0,0,.18); }
+  .suggest li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+  .suggest li small { color: var(--ink-2); font-size: 12px; text-align: right; }
+  .suggest li[aria-selected="true"], .suggest li:hover { background: var(--canvas); }
+  .suggest li[aria-selected="true"] span { font-weight: 600; }
+
+  /* demographics */
+  fieldset.demo { border: 1px solid var(--line); border-radius: 16px; padding: 4px 16px 14px; margin-top: 18px; }
+  fieldset.demo legend { font-size: 13.5px; font-weight: 700; padding: 0 6px; margin-left: -6px; }
+  .demo-row { display: grid; grid-template-columns: 22px 1fr; gap: 12px; align-items: center; margin-top: 10px; }
+  .demo-row input[type=checkbox] { width: 20px; height: 20px; margin: 0; cursor: pointer; }
+  .demo-row .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .demo-row:has(input[type=checkbox]:not(:checked)) input[type=text]:not(:placeholder-shown) { color: var(--ink-2); text-decoration: line-through; }
+
+  /* counts */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; }
+  .chip:hover { border-color: #000; }
+  .chip:disabled { background: var(--canvas); color: #6E6E68; border-color: transparent; }
+  .chip svg.i { width: 14px; height: 14px; }
+  .counts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-top: 12px; align-items: start; }
+  .count-box label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
+  .count-row { display: flex; gap: 6px; align-items: center; }
+  .count-row input { flex: 1; min-width: 0; }
+  .count-panel { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; padding: 10px; border: 1px solid var(--line-soft); border-radius: 16px; background: #FAFAF8; }
+  .count-box.wide { grid-column: 1 / -1; }
+  .count-row.other input[data-mk="name"] { flex: 1.4; }
+
+  dialog { border: 1px solid #000; border-radius: var(--r-card); padding: 22px 24px; width: min(400px, 92vw); font: inherit; }
+  dialog::backdrop { background: rgba(0,0,0,.4); }
+  dialog h3 { margin: 0 0 4px; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+  dialog menu { display: flex; justify-content: flex-end; gap: 8px; padding: 0; margin: 20px 0 0; }
+
+  /* ---------- desk + sheet ---------- */
+  #preview { background: var(--desk); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .desk-scroll { flex: 1; overflow-y: auto; padding: 28px 32px 28px; }
+  .dock-wrap { padding: 12px 32px 18px; background: var(--desk); border-top: 1px solid #C2C2BC; }
+  .sheet {
+    background: #fff; width: 100%; max-width: 760px; margin: 0 auto; padding: 48px 56px 40px; border-radius: var(--r-card);
+    box-shadow: 0 1px 2px rgba(0,0,0,.18), 0 18px 40px rgba(40,40,30,.16);
+    font: 14.5px/1.55 Arial, Helvetica, sans-serif;
+  }
+  .sheet h3 { font-size: 16px; margin: 0 0 14px; color: #000; font-weight: 700; }
+  .sheet ul { padding-left: 22px; margin: 0; }
+  .sheet li { margin-bottom: 12px; text-wrap: pretty; }
+  .sheet li p { margin: 10px 0 0; }
+  .sheet li.final { font-weight: 700; }
+  .sheet a { color: #1155CC; }
+  .sheet [data-entry] { cursor: pointer; border-radius: 4px; }
+  .sheet [data-entry]:hover { background: #F4F4F0; box-shadow: 0 0 0 6px #F4F4F0; }
+  .sheet .current { background: #F4F4F0; box-shadow: 0 0 0 6px #F4F4F0, 0 0 0 7.5px #000; }
+  mark { background: var(--hi); color: inherit; padding: 0 1px; }
+  .gap { color: var(--gap); font-style: italic; }
+  .gap[data-go] { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+  #help { border: 1px solid #000; border-radius: 16px; padding: 18px 20px; max-width: 360px; font-size: 14px; line-height: 1.5; box-shadow: 0 12px 30px rgba(0,0,0,.25); }
+  #help p { margin: 0 0 10px; }
+  #help p:last-child { margin: 0; }
+  #help mark { padding: 0 4px; }
+  ::highlight(pending) { background: var(--hi); color: #000; }
+  kbd { font: inherit; font-size: 12px; border: 1px solid #77776F; border-radius: 5px; padding: 0 5px; background: #EDEDE9; }
+
+  .dock {
+    margin: 0 auto; width: min(760px, 100%);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 8px 8px 20px;
+    background: #000; color: #fff; border-radius: 999px; box-shadow: 0 10px 30px rgba(0,0,0,.28);
+  }
+  .dock #status { flex: 1 1 200px; font-size: 14px; }
+  .dock .pill { border-color: #fff; background: transparent; color: #fff; }
+  .dock .pill:hover { background: #262626; }
+  .dock .pill.primary { background: #fff; color: #000; }
+  .dock .pill.primary:hover { background: #E6E6E2; }
+  .dock .icon-q { width: 40px; padding: 0; justify-content: center; }
+  .dock .mobile-only { display: none; }
+
+  @media (max-width: 1080px) {
+    body { display: block; height: auto; }
+    #form, #preview { overflow: visible; }
+    #form { padding: 18px 20px 40px; }
+    #preview { overflow: visible; }
+    .desk-scroll { padding: 20px 12px 110px; overflow: visible; }
+    .dock-wrap { padding: 0; border: 0; }
+    .dock .mobile-only { display: inline-flex; }
+    .dock { flex-wrap: nowrap; padding: 6px 6px 6px 14px; gap: 6px; }
+    .dock #status { flex: 1 1 0; min-width: 0; font-size: 13px; }
+    .dock .pill { min-height: 38px; padding: 0 12px; }
+    .dock .icon-q { width: 38px; padding: 0; }
+    .setup { grid-template-columns: 1fr; }
+    .row2, .demo-row .pair { grid-template-columns: 1fr; }
+    .rel-row { grid-template-columns: 1fr 44px; }
+    .rel-tag { grid-column: 1 / -1; height: 28px; width: fit-content; padding: 0 12px; }
+    .rel-row > :first-child { grid-column: 1 / -1; }
+    .sheet { padding: 28px 22px; }
+    .step-head h2 { font-size: 24px; }
+    .step-num { font-size: 36px; }
+    /* Copy stays within thumb reach on phones */
+    .dock { position: fixed; left: 10px; right: 10px; bottom: 10px; width: auto; margin: 0; border-radius: 22px; z-index: 5; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<h1 class="sr-only">AP / ADI Summary Builder</h1>
+
+<main id="form">
+  <div class="topbar">
+    <span class="tag">AP / ADI</span>
+    <strong>Summary builder</strong>
+    <a class="pill ghost" href="../" title="Back to WorkWebTools home" style="text-decoration:none;color:inherit"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6"/></svg>Home</a>
+    <button class="pill ghost" id="clearBtn" title="Clear everything and start a new report">New report</button>
+  </div>
+
+  <section class="step" id="step1" aria-labelledby="t1">
+    <div class="step-head"><span class="step-num" aria-hidden="true">01</span><h2 id="t1">Setup</h2><span class="step-left" id="left1" hidden></span></div>
+    <div class="setup">
+      <div>
+        <span class="label" id="lt-report">Report type</span>
+        <div class="seg" role="radiogroup" aria-labelledby="lt-report" aria-describedby="typeNote">
+          <label><input type="radio" name="report" value="Analyst Plus">Analyst Plus</label>
+          <label><input type="radio" name="report" value="Progressive">Progressive</label>
+        </div>
+        <p class="note" id="typeNote">Sets the sheet title. The bullets follow the AP/ADI template either way.</p>
+      </div>
+      <div>
+        <span class="label" id="lt-gender">Subject's gender</span>
+        <div class="seg" role="radiogroup" aria-labelledby="lt-gender">
+          <label><input type="radio" name="gender" value="he">Male</label>
+          <label><input type="radio" name="gender" value="she">Female</label>
+        </div>
+      </div>
+      <div>
+        <span class="label" id="lt-rel">Relatives found</span>
+        <div class="seg" role="radiogroup" aria-labelledby="lt-rel">
+          <label><input type="radio" name="hasRel" value="1">Yes</label>
+          <label><input type="radio" name="hasRel" value="">No</label>
+        </div>
+      </div>
+      <div>
+        <span class="label" id="lt-chubbs">Chubbs format</span>
+        <div class="seg" role="radiogroup" aria-labelledby="lt-chubbs">
+          <label><input type="radio" name="chubbs" value="1">Yes</label>
+          <label><input type="radio" name="chubbs" value="">No</label>
+        </div>
+        <p class="note">For the Chubbs report format, coming later. It doesn't change the report yet.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="step" id="step2" aria-labelledby="t2">
+    <div class="step-head"><span class="step-num" aria-hidden="true">02</span><h2 id="t2">Relatives</h2><span class="step-left" id="left2" hidden></span></div>
+    <div id="relBody">
+      <div id="rels"></div>
+      <div class="rel-add">
+        <button class="pill ghost" data-addrel="relative" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add relative</button>
+        <button class="pill ghost" data-addrel="associate" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add associate</button>
+      </div>
+    </div>
+    <div style="margin-top:6px">
+      <div class="field" id="relFindWrap"><span class="label" id="lt-relfind">On their accounts</span>
+        <div class="seg find" role="radiogroup" aria-labelledby="lt-relfind">
+          <label><input type="radio" name="relHas" value="">No finding</label>
+          <label><input type="radio" name="relHas" value="1">Finding</label>
+        </div></div>
+    </div>
+    <div class="field" id="relRHWrap"><label for="relRH">What was found</label>
+      <textarea id="relRH" data-k="relRH" placeholder="e.g. photos of the subject's activities after the reported date of injury were found"></textarea></div>
+  </section>
+
+  <section class="step" id="step3" aria-labelledby="t3">
+    <div class="step-head"><span class="step-num" aria-hidden="true">03</span><h2 id="t3">Findings</h2><span class="step-left" id="left3" hidden></span></div>
+    <div class="sites" id="sites" role="group" aria-label="Sites"></div>
+    <p class="hint-line">Pick a site to add a finding; hover to see its name. A number means it already has findings. The report puts them in order for you.</p>
+    <div id="tabs" class="tabs" role="tablist" aria-label="Findings in report order"></div>
+    <div id="card"></div>
+  </section>
+
+  <section class="step" id="step4" aria-labelledby="t4">
+    <div class="step-head"><span class="step-num" aria-hidden="true">04</span><h2 id="t4">Summation</h2><span class="step-left" id="left4" hidden></span></div>
+    <span class="label" id="lt-final">After a thorough investigation</span>
+    <div class="seg find" role="radiogroup" aria-labelledby="lt-final">
+      <label><input type="radio" name="finalHas" value="">No finding</label>
+      <label><input type="radio" name="finalHas" value="1">Finding</label>
+    </div>
+    <div class="field" id="finalRHWrap"><label for="finalRH">What was found</label>
+      <textarea id="finalRH" data-k="finalRH" placeholder="e.g. photos about the subject's injury were found, along with photos of the subject's physical activities after the reported date of injury"></textarea></div>
+  </section>
+</main>
+
+<aside id="preview" aria-label="Report preview">
+  <div class="desk-scroll">
+    <div class="sheet" id="sheet" tabindex="-1">
+      <h3 id="sheetTitle">Report Highlights</h3>
+      <ul id="highlights"></ul>
+    </div>
+  </div>
+  <div class="dock-wrap"><div class="dock">
+    <span id="status" role="status"></span>
+    <button class="pill mobile-only" id="toPreview">Preview</button>
+    <button class="pill" id="showGap" hidden>Show first gap</button>
+    <button class="pill" id="undoClear" hidden>Undo</button>
+    <button class="pill primary" id="copyAnyway" hidden>Copy anyway</button>
+    <button class="pill primary" id="copyAll" title="Alt+Shift+C">Copy all</button>
+    <button class="pill icon-q" popovertarget="help" aria-label="How the sheet works" title="How the sheet works">?</button>
+  </div></div>
+  <div id="help" popover>
+    <p><mark>Highlighted</mark> text is a finding. Highlights are not copied.</p>
+    <p><span class="gap">(Red placeholders)</span> are fields still empty. Click one to jump to its field. Click a bullet to open its finding.</p>
+    <p>Shortcuts: <kbd>Alt+Shift+C</kbd> copies, <kbd>Alt+Shift+←</kbd> <kbd>→</kbd> move between findings, <kbd>Ctrl+K</kbd> links selected words.</p>
+  </div>
+</aside>
+
+<dialog id="siteDlg" aria-labelledby="siteDlgTitle">
+  <form method="dialog" id="siteForm">
+    <h3 id="siteDlgTitle">Add a site</h3>
+    <div class="field"><label for="siteName">Site name</label>
+      <input type="text" id="siteName" required placeholder="Type to search the network list, e.g. Snapchat" autocomplete="off"
+        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="siteSuggest">
+      <ul id="siteSuggest" class="suggest" role="listbox" aria-label="Networks" hidden></ul></div>
+    <div class="field"><label for="siteDomain">Website <span class="hint" style="display:inline">for the icon</span></label>
+      <input type="text" id="siteDomain" placeholder="e.g. snapchat.com"></div>
+    <menu><button class="pill ghost" value="cancel" formnovalidate>Close</button><button class="pill solid" value="add">Add site and finding</button></menu>
+  </form>
+</dialog>
+
+<script>
+/* ---------- sites ---------- */
+const BUILT_IN = [
+  ['Facebook', 'facebook.com'], ['Instagram', 'instagram.com'], ['Twitter', 'x.com'], ['YouTube', 'youtube.com'],
+  ['LinkedIn', 'linkedin.com'], ['TikTok', 'tiktok.com'], ['Pinterest', 'pinterest.com'], ['Strava', 'strava.com'],
+  ['Foursquare', 'foursquare.com'], ['Tumblr', 'tumblr.com'], ['Google', 'google.com'],
+];
+// shortcut: icons come from Google's favicon service, so offline they fall back to the first letter.
+const SVG = { up: '<path d="M6 15l6-6 6 6"/>', down: '<path d="M6 9l6 6 6-6"/>', plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', prev: '<path d="M15 6l-6 6 6 6"/>', next: '<path d="M9 6l6 6-6 6"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>' };
+const ico = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${SVG[n]}</svg>`;
+// websites checked against the logo services: corrected domains, logos only DuckDuckGo has, and sites with no logo (shown by name)
+const NET_DOMAINS = {"Threads": "threads.net", "Bluesky": "bsky.app", "Spring.me": "spring.me", "about": "about.me", "Theladbible.com": "ladbible.com", "Linktree": "linktr.ee", "Mastodon": "joinmastodon.org", "Spokeo": "spokeo.com", "Better Business Bureau": "bbb.org", "Rocket Reach": "rocketreach.co", "archive": "archive.org", "delicious": "del.icio.us", "Wikia.com": "fandom.com", "Whirlpool.net.au": "whirlpool.net.au", "Picasa": "picasa.google.com", "Flipagram": "flipagram.com", "VSCO": "vsco.co", "Spark": "spark.net", "howaboutwe": "howaboutwe.com", "RSVP": "rsvp.com.au", "QQmail": "mail.qq.com", "LA Times": "latimes.com", "NY Times": "nytimes.com", "ssireview": "ssir.org", "thedialy-beast": "thedailybeast.com", "cdc": "cdc.gov", "the australian": "theaustralian.com.au", "SBS": "sbs.com.au", "ABC": "abc.net.au", "The Age": "theage.com.au", "Heraldsun": "heraldsun.com.au", "News": "news.com.au", "Smh": "smh.com.au", "adelaidenow": "adelaidenow.com.au", "Australian Financial Review": "afr.com", "Canberra Times": "canberratimes.com.au", "Courier Mail": "couriermail.com.au", "Hobart Mercury": "themercury.com.au", "Dailytelegraph": "dailytelegraph.com.au", "Cash App": "cash.app", "pacer": "pacer.uscourts.gov", "familywatchdog": "familywatchdog.us", "nsopr": "nsopw.gov", "fbi": "fbi.gov", "icrimewatch": "icrimewatch.net", "Mugshot": "mugshots.com", "whitepages.com.au": "www.whitepages.com.au", "The Age.com.au": "theage.com.au"};
+const DDG_LOGOS = new Set(["flipagram.com", "howaboutwe.com", "spark.net", "spokeo.com", "spring.me"]);
+const NO_LOGO = new Set(["abn.com", "allthepeople.net", "ask.com", "ask.fm", "beautifulpeople.com", "blogster.com", "chemistry.com", "excite.com", "experienceproject.com", "exploroo.com", "familiar.com", "fotopedia.com", "friendfinder.com", "gapyear.com", "gather.com", "govtrack.com", "gowalla.com", "ilike.com", "lycos.com", "mate1.com", "mixcrate.com", "mobypicture.com", "opendiary.com", "peekyou.com", "plaxo.com", "postdesk.com", "pradux.com", "sett.com", "sportsmanspinboard.com", "squidoo.com", "studio360.com", "tinypic.com", "twitpic.com", "vine.com", "wekho.com", "zabasearch.com"]);
+const icon = d => DDG_LOGOS.has(d) ? `https://icons.duckduckgo.com/ip3/${encodeURIComponent(d)}.ico` : `https://www.google.com/s2/favicons?domain=${encodeURIComponent(d)}&sz=64`;
+
+/* ---------- finding kinds and fields ---------- */
+const KINDS_SOCIAL = [['account', 'Account'], ['public', 'Public photos / mentions'], ['business', 'Business page']];
+const KINDS_GOOGLE = [['pse', 'Search results'], ['review', 'Google review'], ['business', 'Business website']];
+// Information type for search results: [key, box label, words in the report]
+const INFO = [['personal', 'Personal', 'personal'], ['employment', 'Employment', 'employment related'], ['criminal', 'Criminal', 'criminal related'],
+  ['lawsuit', 'Lawsuit', 'lawsuit related'], ['education', 'Education', 'education related'], ['other', 'Others', '']];
+const COUNTS = [['posts', 'Posts'], ['photos', 'Photos'], ['videos', 'Videos'], ['reels', 'Reels'], ['friends', 'Friends'],
+  ['followers', 'Followers'], ['followings', 'Following'], ['likes', 'Likes'], ['check-ins', 'Check-ins'], ['reviews', 'Reviews']];
+const SINGULAR = { followings: 'following', 'check-ins': 'check-in' };
+const PRESET = ['posts', 'photos', 'friends', 'likes'];
+const IDS = ['ids', 'Identified by', 'first and last name, age, and location', 'rich'];
+const FOUND_BY = ['ids', 'Found by', 'first and last name and location', 'rich'];
+const RH = ['rh', '', '', 'rh'];
+const FIELDS = {
+  account: [IDS, ['metrics', 'This account has', '', 'counts'], ['demo', 'Other Information', '', 'demo'],
+    ['date', 'Last active on', 'April 20, 2020', 'half'], ['activity', 'When the subject…', 'posted a photo', 'half'], RH,
+    ['pubNoun', 'Public media of the subject also found', 'photos and videos'], ['pubIds', 'Public media identified by', 'facial match', 'rich'],
+    ['shared', 'Shared account', '', 'check']],
+  possible: [FOUND_BY],
+  public: [['noun', 'Media', '', 'select', ['photo', 'video', 'post']], ['plural', 'More than one', '', 'check'],
+    ['where', 'Found on (optional)', "his relative's account"], IDS, RH],
+  business: [IDS, ['metrics', 'This page has', '', 'counts'], ['details', 'Last activity (full sentence)', 'The last activity on this page was on November 6, 2023 when the business created a post.', 'area'], RH],
+  website: [['site', 'Website name', 'Somallybeauty'], IDS, ['details', 'Details (full sentences)', '', 'area'], RH],
+  pse: [['sites', 'Sites (separate with commas)', 'Mylife, Radaris', 'rich'], IDS, ['info', 'Information type', '', 'infos'], RH],
+  psePossible: [['sites', 'Sites (separate with commas)', 'Everloved', 'rich'], FOUND_BY, ['info', 'Information type', '', 'infos']],
+  review: [IDS, RH],
+  record: [IDS, ['arrest', 'Arrest details', '', 'arrest'], RH],
+};
+const MORE = new Set(['pubNoun', 'pubIds', 'shared']); // rarely used account fields, folded away
+const REQUIRED = new Set(['ids', 'date', 'sites', 'info', 'site']);   // the fields that leave a (gap) when empty
+
+/* ---------- state ---------- */
+const BLANK = { report: 'Analyst Plus', pron: '', hasRel: true, chubbs: false, rels: [{ name: '', url: '' }],
+  relHasRH: false, relRH: '', custom: [], entries: [], page: 0, finalHasRH: false, finalRH: '' };
+const KEY = 'apdi-summary-builder-v2', UNDO_KEY = KEY + '-undo';
+let S, saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch {}
+S = { ...structuredClone(BLANK), ...saved };
+// older saves had no Finding switch: text already typed counts as a finding
+if (!('relHasRH' in saved)) { S.relHasRH = !!S.relRH.trim(); S.finalHasRH = !!S.finalRH.trim(); }
+const ui = { copiedAt: null, edited: false, warn: false, undo: '', removed: [], last: {} }; // status state, not saved
+const allSites = () => [...BUILT_IN, ...S.custom];
+const domainOf = name => (allSites().find(s => s[0] === name) || [])[1] || '';
+const isGoogle = e => e.platform === 'Google';
+const hasRH = e => e.hasRH ?? !!(e.rh || '').trim();
+
+/* ---------- text helpers ---------- */
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const gap = (ph, go) => `<span class="gap"${go ? ` data-go="${go}"` : ''}>(${ph})</span>`;
+const at = (e, k) => e ? `${S.entries.indexOf(e)}:${k}` : '';
+const v = (x, ph, e, k) => (x || '').trim() ? esc(x.trim()) : gap(ph, at(e, k));
+const heShe = () => S.pron || gap('he/she', 'gender');
+const lines = s => (s || '').split(/\n|,(?![^(]*\))/).map(x => x.trim()).filter(Boolean);
+const join = a => a.length < 3 ? a.join(' and ') : a.slice(0, -1).join(', ') + ', and ' + a.at(-1);
+const art = w => /^[aeiou]/i.test(w.trim()) ? 'An' : 'A';
+const ord = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'));
+const sent = s => { s = (s || '').trim(); if (!s) return ''; s = s[0].toUpperCase() + s.slice(1); return /[.!?)]$/.test(s) ? s : s + '.'; };
+const clause = s => (s || '').trim().replace(/[.\s]+$/, '');
+const NO = w => `no apparent relevant information regarding the case was found on ${w} at this time.`;
+const goodUrl = u => /^https?:\/\/\S+$/i.test((u || '').trim());
+const badUrl = u => !!(u || '').trim() && !goodUrl(u);
+const normUrl = u => { u = (u || '').trim(); return u && !/^[a-z][a-z0-9+.-]*:/i.test(u) && /^[\w-]+(\.[\w-]+)+/.test(u) ? 'https://' + u : u; };
+
+// Rich fields keep only text and http(s) links: anything pasted or typed is reduced to that.
+function cleanRich(html, keepLinks = true, br = ' ') {
+  const t = document.createElement('template'); t.innerHTML = html || '';
+  const walk = n => [...n.childNodes].map(c => {
+    if (c.nodeType === 3) return esc(c.nodeValue.replace(/ /g, ' '));
+    if (c.nodeType !== 1) return '';
+    if (c.tagName === 'BR') return br;
+    const inner = walk(c), href = c.tagName === 'A' ? c.getAttribute('href') : '';
+    const block = /^(DIV|P|LI|TR)$/.test(c.tagName) ? br : '';
+    return keepLinks && href && goodUrl(href) && inner.trim() ? `<a href="${esc(href.trim())}">${inner}</a>` : inner + block;
+  }).join('');
+  return walk(t.content).replace(/\s+/g, ' ').trim();
+}
+// a comma-separated rich field as a list of items, each keeping its own links
+function richItems(html) {
+  const t = document.createElement('template'); t.innerHTML = cleanRich(html || '');
+  const items = [''];
+  t.content.childNodes.forEach(n => {
+    if (n.nodeType === 3) { const parts = n.nodeValue.split(/[,\n]/); items[items.length - 1] += esc(parts[0]); parts.slice(1).forEach(x => items.push(esc(x))); }
+    else items[items.length - 1] += n.outerHTML;
+  });
+  return items.map(x => x.trim()).filter(x => x.replace(/<[^>]+>/g, '').trim());
+}
+const richText = html => { const t = document.createElement('template'); t.innerHTML = typeof html === 'string' ? html : ''; return t.content.textContent.trim(); };
+const rv = (x, ph, e, k) => richText(x) ? cleanRich(x) : gap(ph, at(e, k));
+
+function rhOr(e, noRh) {
+  if (!hasRH(e)) return noRh;
+  return (e.rh || '').trim() ? `<mark>${esc(sent(e.rh))}</mark>` : gap('what was found', at(e, 'rh'));
+}
+// Demographics: a location sentence, then a work/school sentence, each only from the rows that are ticked
+const DEMO_ROWS = [['cFrom', [['dFrom', 'From (city, state)']]], ['cLives', [['dLives', 'Lives in (city, state)']]],
+  ['cWork', [['dWork', 'Nature of work'], ['dEmployer', 'Employer']]], ['cSchool', [['dSchool', 'Studied at (school)']]]];
+const sameCity = (a, b) => a.toLowerCase().replace(/[^a-z0-9]/g, '') === b.toLowerCase().replace(/[^a-z0-9]/g, '');
+// built-in sites: From / Lives in / work / school. Classmates: education. ZoomInfo: work and school. Other added sites: one listed location.
+const infoBoxOf = name => BUILT_IN.some(x => x[0] === name) ? 'demo' : /^classmates(\.com)?$/i.test(name.trim()) ? 'edu'
+  : /^zoom\s*info(\.com)?$/i.test(name.trim()) ? 'work' : 'location';
+function aboutText(e) {
+  const box = infoBoxOf(e.platform);
+  if (box === 'demo') return demoText(e);
+  if (box === 'work') return demoText({ ...e, cFrom: false, cLives: false });
+  if (box === 'location') { const loc = clause(e.locListed || ''); return loc ? `The subject's listed location is ${esc(loc)}. ` : ''; }
+  const school = clause(e.eduSchool || ''), year = clause(e.eduYear || '');
+  if (!school && !year) return '';
+  const He = S.pron ? S.pron[0].toUpperCase() + S.pron.slice(1) : gap('He/She', 'gender');
+  if (!school) return `${He} is part of the class of ${esc(year)}. `;
+  return `${He} studied at ${esc(school)}${year ? ` and is part of the class of ${esc(year)}` : ''}. `;
+}
+function demoText(e) {
+  const val = (c, k) => e[c] ? clause(e[k] || '') : '';
+  const from = val('cFrom', 'dFrom'), lives = val('cLives', 'dLives');
+  const work = val('cWork', 'dWork'), employer = val('cWork', 'dEmployer'), school = val('cSchool', 'dSchool');
+  let s = '';
+  if (from && lives) s += sameCity(from, lives) ? `The subject is currently living in ${esc(lives)}. ` : `The subject is from ${esc(from)} and is currently living in ${esc(lives)}. `;
+  else if (from) s += `The subject is from ${esc(from)}. `;
+  else if (lives) s += `The subject is currently living in ${esc(lives)}. `;
+  const He = S.pron ? S.pron[0].toUpperCase() + S.pron.slice(1) : gap('He/She', 'gender'), he = heShe();
+  const job = work && employer ? `works as ${art(work).toLowerCase()} ${esc(work)} at ${esc(employer)}`
+    : work ? `works as ${art(work).toLowerCase()} ${esc(work)}` : employer ? `works at ${esc(employer)}` : '';
+  if (job && school) s += `${He} ${job} and ${he} studied at ${esc(school)}. `;
+  else if (job) s += `${He} ${job}. `;
+  else if (school) s += `${He} studied at ${esc(school)}. `;
+  return s;
+}
+// older saves kept one typed value in e.info; ticked boxes live in e.infos
+const infosOf = e => e.infos ?? INFO.filter(([, , words]) => (e.info || '').trim().toLowerCase() === words).map(([k]) => k);
+function infoText(e) {
+  const picked = INFO.filter(([k]) => infosOf(e).includes(k))
+    .map(([k, , words]) => k !== 'other' ? words : (e.infoOther || '').trim() ? esc(clause(e.infoOther)) : gap('other information type', at(e, 'infoOther')));
+  if (picked.length) return join(picked);
+  return (e.info || '').trim() ? esc(e.info.trim()) : gap('information type', at(e, 'info'));
+}
+function countsText(e, what) {
+  if (!e.metrics?.length) return (e.stats || '').trim() ? `${what} has ${esc(clause(e.stats))}. ` : '';
+  const parts = e.metrics.map((m, i) => {
+    const name = (m.name || '').trim().toLowerCase(), n = (m.n || '').trim();
+    if (!name) return gap('count name', at(e, 'mn' + i));
+    if (!n) return gap(`number of ${name}`, at(e, 'm' + i));
+    return `${esc(n)} ${esc(n === '1' ? (SINGULAR[name] || name.replace(/s$/, '')) : name)}`;
+  });
+  return `${what} has ${join(parts)}. `;
+}
+
+/* ---------- report rules (from AP_DI template) ---------- */
+function relatives() {
+  const rels = S.hasRel ? S.rels.filter(r => r.name.trim()) : [];
+  const n = rels.length, nAssoc = rels.filter(r => r.kind === 'associate').length;
+  const who = nAssoc && nAssoc < n ? 'relatives and associates' : 'relatives';
+  if (!n) return `Searches for the subject's ${who} were also performed, but none were positively identified at this time.`;
+  const names = rels.map(r => goodUrl(r.url) ? `<a href="${esc(r.url.trim())}">${esc(r.name.trim())}</a>` : esc(r.name.trim()));  // always linked
+  let found;
+  if (nAssoc === n) found = n === 1 ? 'an associate was identified' : `${n} associates were identified`;
+  else found = n === 1 ? '1 was identified' : `${n} were identified`;
+  const tail = !S.relHasRH ? NO(n === 1 ? 'it' : 'them')
+    : S.relRH.trim() ? `<mark>${esc(clause(S.relRH))}.</mark>` : gap('what was found', 'relRH') + '.';
+  return `Searches for the subject's ${who} were also performed and ${found}: ${join(names)}. ` +
+    `${n === 1 ? 'This account was' : 'These accounts were'} thoroughly investigated and ${tail}`;
+}
+
+// in the report a site's name drops a trailing ".com" (Classmates.com reads as Classmates); other endings stay
+const siteName = name => name.replace(/\.com$/i, '');
+function account(e, nth) {
+  const p = siteName(e.platform), pub = (e.pubNoun || richText(e.pubIds)).trim();
+  let s = `${nth > 1 ? `A ${ord(nth)}` : art(p)} ${esc(p)} account was identified by ${rv(e.ids, 'identifiers', e, 'ids')}. `;
+  s += countsText(e, 'This account');
+  s += aboutText(e);
+  s += `The account was last active on ${v(e.date, 'date', e, 'date')}${(e.activity || '').trim() ? ` when the subject ${esc(clause(e.activity))}` : ''}. `;
+  if (pub) s += `In addition, public ${v(e.pubNoun, 'photos/videos/posts', e, 'pubNoun')} of the subject were also identified. These were identified by ${rv(e.pubIds, 'identifiers', e, 'pubIds')}. `;
+  s += rhOr(e, 'N' + NO(pub ? 'them' : 'this account').slice(1));
+  return s + (e.shared ? ' (Shared Account)' : '');
+}
+
+function possibleAccount(e, nth = 1) {
+  return `${nth > 1 ? `A ${ord(nth)}` : 'A'} possible ${esc(siteName(e.platform))} account was found by ${rv(e.ids, 'identifiers', e, 'ids')}. No apparent relevant information regarding the case was found on this possible account at this time.`;
+}
+
+function publicMedia(e) {
+  const noun = e.noun || 'photo', pl = !!e.plural;
+  return `The subject did not appear to have ${art(siteName(e.platform)).toLowerCase()} ${esc(siteName(e.platform))} account; however, ${heShe()} was identified on ` +
+    `${pl ? `public ${noun}s` : `a public ${noun}`}${(e.where || '').trim() ? ` on ${esc(clause(e.where))}` : ''}. ` +
+    `${pl ? 'These were' : 'This was'} identified by ${rv(e.ids, 'identifiers', e, 'ids')}. ` + rhOr(e, 'N' + NO(pl ? 'them' : 'it').slice(1));
+}
+
+function pse(e) {
+  const sites = richItems(e.sites), many = sites.length > 1, info = infoText(e);
+  const on = sites.length ? join(sites) : gap('public search engine', at(e, 'sites'));
+  const ids = rv(e.ids, 'identifiers', e, 'ids');
+  if (e.possible) return many
+    ? `Possible public search engine results on ${on} were found by ${ids}. These search results contain possible ${info} information about the subject and ${NO('them')}`
+    : `A possible public search engine result on ${on} was found by ${ids}. This search result contains possible ${info} information about the subject and ${NO('it')}`;
+  const head = many
+    ? `Public search engine results found on ${on} were identified by ${ids}. These search results contain ${info} information about the subject`
+    : `A public search engine result found on ${on} was identified by ${ids}. This search result contains ${info} information about the subject`;
+  return hasRH(e) ? `${head}. ${rhOr(e)}` : `${head} and ${NO(many ? 'them' : 'it')}`;
+}
+
+function review(e) {
+  const head = `A public search engine result on Google was identified by ${rv(e.ids, 'identifiers', e, 'ids')}. This search result contains a review made by the subject`;
+  return hasRH(e) ? `${head}. ${rhOr(e)}` : `${head} and no apparent relevant information regarding the case was found at this time.`;
+}
+
+function record(e) {
+  const noun = recordNoun(e.platform) || e.platform;
+  let s = `${art(noun)} ${esc(noun)} was identified by ${rv(e.ids, 'identifiers', e, 'ids')}. `;
+  s += bookingText(e);
+  return s + rhOr(e, 'N' + NO('it').slice(1));
+}
+// "The subject was booked in (County, State)[ on (date)][ for (charge)]."
+function bookingText(e) {
+  const county = clause(e.aCounty || ''), date = clause(e.aDate || ''), charge = clause(e.aCharge || '');
+  if (!county && !date && !charge) return '';
+  return `The subject was booked in ${county ? esc(county) : gap('county, state', at(e, 'aCounty'))}` +
+    (date ? ` on ${esc(date)}` : '') + (charge ? ` for ${esc(charge)}` : '') + '. ';
+}
+
+function business(e, nth = 1) {
+  const web = isGoogle(e), what = web ? 'website' : 'page', where = web ? v(e.site, 'website', e, 'site') : esc(siteName(e.platform));
+  const head = nth > 1 ? `A ${ord(nth)}` : 'A';
+  if (e.possible) return `${head} possible business ${what} on ${where} was found by ${rv(e.ids, 'identifiers', e, 'ids')}. No apparent relevant information regarding the case was found on this possible ${what} at this time.`;
+  let s = `${head} business ${what} on ${where} was identified by ${rv(e.ids, 'identifiers', e, 'ids')}. `;
+  if (!web) s += countsText(e, 'This page');
+  if ((e.details || '').trim()) s += esc(sent(e.details)) + ' ';
+  return s + rhOr(e, 'N' + NO('it').slice(1));
+}
+
+const isMatchedSearch = e => e.type === 'review' || (e.type === 'pse' && !e.possible);
+// sites where nobody has an account: written as "A Mugshot was identified…" and counted on their own
+const RECORDS = [[/^mugshots?(\.com)?$/i, 'Mugshot']];
+const recordNoun = name => (RECORDS.find(([re]) => re.test((name || '').trim())) || [])[1];
+
+/* Report order (the user's rule): built-in site accounts, then their possible accounts, then Google,
+   then added sites, then their possible accounts. Same site stays together, in the site list's order.
+   Public media and business pages sit with their site's accounts until rules for them arrive. */
+function orderKey(e) {
+  const google = isGoogle(e), bi = BUILT_IN.findIndex(x => x[0] === e.platform), added = !google && bi < 0;
+  const possible = (e.type === 'account' || e.type === 'business') && e.possible;
+  if (e.type === 'business') {  // all business pages and websites sit at the bottom, before the summation
+    const site = google ? BUILT_IN.length : added ? 1000 + (S.custom.findIndex(x => x[0] === e.platform) >>> 0) : bi;
+    return [possible ? 6 : 5, site, 0, e.seq || 0];
+  }
+  const tier = google ? 2 : added ? (possible ? 4 : 3) : (possible ? 1 : 0);
+  const site = google ? 0 : added ? S.custom.findIndex(x => x[0] === e.platform) >>> 0 : bi;
+  const kind = google ? (isMatchedSearch(e) ? 0 : e.type === 'pse' ? 1 : 2) : ({ account: 0, public: 1, business: 2 }[e.type] ?? 3);
+  return [tier, site, kind, e.seq || 0];
+}
+function sortEntries(keep = S.entries[S.page]) {
+  S.entries.sort((a, b) => { const x = orderKey(a), y = orderKey(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; });
+  S.page = Math.max(0, S.entries.indexOf(keep));
+}
+const nextSeq = () => Math.max(0, ...S.entries.map(e => e.seq || 0)) + 1;
+// sites added with + only stay while they have a finding
+function pruneSites() {
+  const before = S.custom.length;
+  S.custom = S.custom.filter(([n]) => S.entries.some(e => e.platform === n));
+  return S.custom.length !== before;
+}
+
+function finalBullet() {
+  const E = S.entries, c = f => E.filter(f).length;
+  const acc = c(e => e.type === 'account' && !e.possible), poss = c(e => e.type === 'account' && e.possible);
+  const pages = c(e => e.type === 'business' && !isGoogle(e) && !e.possible), sites = c(e => e.type === 'business' && isGoogle(e) && !e.possible);
+  const possBiz = c(e => e.type === 'business' && e.possible);
+  const pub = E.filter(e => e.type === 'public'), pseM = c(isMatchedSearch), pseP = c(e => e.type === 'pse' && e.possible);
+  const counted = (n, one, many) => n === 1 ? one : `${n} ${many}`;
+  const items = [];
+  if (acc) items.push(counted(acc, '1 personal social media profile', 'personal social media profiles'));
+  if (pages) items.push(counted(pages, 'a business page', 'business pages'));
+  if (sites) items.push(counted(sites, '1 business website', 'business websites'));
+  if (pub.length) items.push('public ' + join([...new Set(pub.map(e => (e.noun || 'photo') + 's'))]));
+  if (poss) items.push(counted(poss, 'a possible social media account', 'possible social media accounts'));
+  if (possBiz) items.push(counted(possBiz, 'a possible business page', 'possible business pages'));
+  if (pseM) items.push(pseM === 1 ? 'a public search engine result' : 'public search engine results');
+  if (pseP) items.push(pseP === 1 ? 'a possible public search engine result' : 'possible public search engine results');
+  // "2 personal social media profiles and a Mugshot": records come right after the profiles
+  const recs = {}; E.filter(e => e.type === 'record').forEach(e => { const n = recordNoun(e.platform) || e.platform; recs[n] = (recs[n] || 0) + 1; });
+  const recItems = Object.entries(recs).map(([n, k]) => k === 1 ? `${art(n).toLowerCase()} ${n}` : `${k} ${n}s`);
+  items.splice(acc ? 1 : 0, 0, ...recItems);
+  const rh = !S.finalHasRH ? 'no apparent relevant information regarding the case was found at this time.'
+    : S.finalRH.trim() ? `<mark>${esc(clause(S.finalRH))}.</mark>` : gap('what was found', 'finalRH') + '.';
+  if (!items.length) return 'After a thorough investigation, no social media presence relating to the subject or any apparent relevant information regarding the case was found at this time.';
+  if (!acc && !pages && !sites && !pub.length && !poss && !possBiz && !recItems.length)
+    return `In summation, the subject did not appear to have any forms of personal social media; however, ${heShe()} was identified on ${pseM + pseP === 1 ? 'a public search engine result' : 'public search engine results'}. After a thorough investigation, ${rh}`;
+  const singular = items.length === 1 && /^(a |1 )/.test(items[0]);
+  return `In summation, ${join(items)} ${singular ? 'was' : 'were'} identified for the subject. After a thorough investigation, ${rh}`;
+}
+
+// returns <li> strings; each finding carries data-entry so the sheet can open it
+function highlights() {
+  const out = [
+    '<li>Searches of multiple social media sites including (but not limited to) Facebook, X (Twitter), Instagram, YouTube, LinkedIn, Pinterest, Tumblr, Foursquare, Strava, and TikTok, in addition to an in-depth Google search, was performed on the subject. All provided information, as well as discovered information, was utilized in the search.</li>',
+    `<li>${relatives()}</li>`,
+  ];
+  const seen = {}, seenP = {}, seenB = {}, E = S.entries, li = (i, h) => `<li data-entry="${i}">${h}</li>`;
+  for (let i = 0; i < E.length; i++) {
+    const e = E[i];
+    if (e.type === 'account' && e.possible) { seenP[e.platform] = (seenP[e.platform] || 0) + 1; out.push(li(i, possibleAccount(e, seenP[e.platform]))); }
+    else if (e.type === 'account') { seen[e.platform] = (seen[e.platform] || 0) + 1; out.push(li(i, account(e, seen[e.platform]))); }
+    else if (e.type === 'public') out.push(li(i, publicMedia(e)));
+    else if (e.type === 'business') { const k = (e.possible ? 'P:' : '') + (isGoogle(e) ? 'web' : e.platform); seenB[k] = (seenB[k] || 0) + 1; out.push(li(i, business(e, seenB[k]))); }
+    else if (e.type === 'record') out.push(li(i, record(e)));
+    else if (!isMatchedSearch(e)) out.push(li(i, pse(e)));
+    else {
+      // consecutive matched search results = different sets of identifiers, grouped in one bullet
+      const start = i, group = [];
+      while (i < E.length && isMatchedSearch(E[i])) group.push(E[i++]);
+      i--;
+      const parts = group.map(g => g.type === 'review' ? review(g) : pse(g));
+      out.push(parts.length === 1 ? li(start, parts[0])
+        : `<li>Public search engine results were identified by ${parts.length} sets of identifiers:` + parts.map((p, k) => `<p data-entry="${start + k}">${p}</p>`).join('') + '</li>');
+    }
+  }
+  return out;
+}
+
+/* ---------- rendering ---------- */
+const $ = id => document.getElementById(id);
+// logo from the site; if none loads, show the fallback text (the full name in site circles, the initial elsewhere)
+// Google sends a 16px globe when it has no logo. Sites already checked keep their logo even when it is small;
+// for a site typed in by hand, a 16px reply counts as "no logo" and the name shows instead.
+let checkedDomains = null;
+const isChecked = d => (checkedDomains ||= new Set([...BUILT_IN.map(x => x[1]), ...NET_ITEMS.map(x => domainFor(x.name))])).has(d);
+const badge = (name, domain, fallback = name[0]) => !domain || NO_LOGO.has(domain) ? `<span class="letter">${esc(fallback)}</span>`
+  : `<img src="${icon(domain)}" alt="" data-fb="${esc(fallback)}"${isChecked(domain) ? '' : ' onload="if(this.naturalWidth<=16)this.onerror()"'} onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'letter',textContent:this.dataset.fb}))">`;
+const kindLabel = e => e.type === 'account' ? (e.possible ? 'Possible account' : 'Account') : e.type === 'public' ? 'Public media'
+  : e.type === 'record' ? (recordNoun(e.platform) || 'Record') : e.type === 'business' ? (e.possible ? 'Possible ' : '') + (isGoogle(e) ? 'website' : 'business page').replace(/^./, c => e.possible ? c : c.toUpperCase()) : e.type === 'pse' ? (e.possible ? 'Possible results' : 'Search results') : 'Review';
+
+function renderPreview() {
+  $('sheetTitle').textContent = `Report Highlights (${S.report})`;
+  $('highlights').innerHTML = highlights().join('') + `<li class="final">${finalBullet()}</li>`;
+  $('highlights').querySelectorAll(`[data-entry="${S.page}"]`).forEach(el => el.classList.add('current'));
+}
+
+const gapRefs = () => [...$('highlights').querySelectorAll('.gap')].map(g => g.dataset.go || '');
+const describe = (gaps, urls) => [gaps && `${gaps} empty`, urls && `${urls} URL${urls > 1 ? 's' : ''} won't link`].filter(Boolean).join(', ');
+function problems() {
+  const gaps = gapRefs().length;
+  const urls = S.hasRel ? S.rels.map(r => r.url).filter(badUrl).length : 0;
+  return { gaps, urls, text: describe(gaps, urls) };
+}
+
+function renderStatus() {
+  const p = problems(), time = ui.copiedAt && ui.copiedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const cap = s => s[0].toUpperCase() + s.slice(1);
+  let msg;
+  if (ui.warn) msg = `${cap(p.text)}. Fix them, or copy anyway.`;
+  else if (ui.undo) msg = ui.undo;
+  else if (ui.copiedAt && !ui.edited) msg = `Copied at ${time}. Paste it into the report.`;
+  else msg = (ui.copiedAt ? `Edited since you copied at ${time}. ` : '') + (p.text ? `${cap(p.text)}.` : 'Ready to copy.');
+  $('status').textContent = msg;
+  $('copyAnyway').hidden = !ui.warn;
+  $('copyAll').hidden = ui.warn;
+  $('showGap').hidden = !ui.warn;
+  $('undoClear').hidden = !(ui.removed.length || ui.undo === 'Report cleared.');
+  $('undoClear').textContent = ui.removed.length ? 'Undo remove' : 'Undo';
+  // per-step state: counts of what is left, and the numeral shows it
+  const refs = gapRefs(), n = [0, 0, 0, 0];
+  refs.forEach(r => { n[r === 'gender' ? 0 : r === 'relRH' ? 1 : /^\d/.test(r) ? 2 : 3]++; });
+  const found = [false, S.hasRel && S.relHasRH, S.entries.some(hasRH), S.finalHasRH];
+  n.forEach((c, i) => {
+    const urls = i === 1 ? p.urls : 0, el = $(`left${i + 1}`), left = describe(c, urls);
+    el.hidden = !left; el.textContent = left;
+    $(`step${i + 1}`).dataset.state = left ? 'todo' : found[i] ? 'finding' : 'done';
+  });
+  // red dot on tabs that still have gaps
+  document.querySelectorAll('#tabs .tab').forEach(t => {
+    const has = t.dataset.idx.split(',').some(i => refs.some(r => r.startsWith(i + ':')));
+    t.querySelector('.dotgap').hidden = !has;
+    t.setAttribute('aria-description', has ? 'has empty fields' : '');
+  });
+}
+
+function renderSites() {
+  $('sites').innerHTML = allSites().map(([name, domain]) => {
+    const n = S.entries.filter(e => e.platform === name).length;
+    const what = n ? `${name}: open ${n} finding${n > 1 ? 's' : ''}` : `${name}: add a finding`;
+    return `<button type="button" class="site${n ? ' has' : ''}" data-site="${esc(name)}" aria-label="${esc(what)}" title="${esc(what)}">${badge(name, domain, name)}` +
+      (n ? `<span class="count" aria-hidden="true">${n}</span>` : '') + '</button>';
+  }).join('') + `<button type="button" class="site add" id="addSite" aria-label="Add a site that isn't listed" title="Add a site that isn't listed">${ico('plus')}</button>`;
+}
+
+// findings grouped by site, in report order: one tab per site
+function groups() {
+  const out = [];
+  S.entries.forEach((e, i) => { const g = out.find(x => x.platform === e.platform); g ? g.idx.push(i) : out.push({ platform: e.platform, idx: [i] }); });
+  return out;
+}
+const groupOf = i => groups().findIndex(g => g.idx.includes(i));
+function renderTabs() {
+  const cg = groupOf(S.page);
+  $('tabs').innerHTML = groups().map((g, gi) =>
+    `<button type="button" class="tab" role="tab" id="tab${gi}" data-group="${gi}" data-idx="${g.idx.join(',')}" aria-selected="${gi === cg}" tabindex="${gi === cg ? 0 : -1}" aria-controls="card" aria-label="${esc(`${g.platform}, ${g.idx.length} finding${g.idx.length > 1 ? 's' : ''}`)}" title="${esc(g.platform)}">` +
+    `${badge(g.platform, domainOf(g.platform), g.platform.slice(0, 2))}<span class="tcount" aria-hidden="true">${g.idx.length}</span><span class="dotgap" hidden></span></button>`).join('');
+}
+
+function richField(e, k, label, ph) {
+  const lid = `l-${k}`;
+  return `<div class="field"><span class="label" id="${lid}">${label}${REQUIRED.has(k) ? '<span class="req">Required</span>' : ''}</span>
+    <div class="rich-wrap">
+      <div class="rich" id="f-${k}" data-f="${k}" contenteditable="true" role="textbox" aria-labelledby="${lid}" aria-describedby="h-${k}" data-ph="e.g. ${esc(ph)}">${cleanRich(e[k] || '')}</div>
+      <button type="button" class="mini" data-link="${k}" title="Link the selected words (Ctrl+K)">${ico('link')}Link</button>
+    </div>
+    <div class="linkrow" id="lr-${k}" hidden>
+      <input type="url" id="lu-${k}" aria-label="Link address" placeholder="Paste the link, e.g. https://facebook.com/…/posts/123">
+      <button type="button" class="pill solid" data-applylink="${k}">Add link</button>
+      <button type="button" class="pill ghost" data-cancellink="${k}">Cancel</button>
+    </div>
+    <div class="linkinfo hint" id="li-${k}" hidden></div>
+    <span class="hint" id="h-${k}" aria-live="polite">Select words, then Link (Ctrl+K). Pasted links are kept.</span></div>`;
+}
+
+function countsField(e, label) {
+  const m = e.metrics || [], used = new Set(m.map(x => x.name)), open = !!ui.countList;
+  const usual = PRESET.map(k => COUNTS.find(c => c[0] === k)[1].toLowerCase()).join(', ');
+  return `<div class="field"><span class="label">${label} <span class="hint" style="display:inline">The usual = ${usual}</span></span>
+    <div class="chips">
+      <button type="button" class="chip" data-preset ${PRESET.every(k => used.has(k)) ? 'disabled' : ''}>${ico('plus')}The usual</button>
+      <button type="button" class="chip" data-countlist aria-expanded="${open}" aria-controls="countList">${ico(open ? 'up' : 'down')}List</button>
+      <button type="button" class="chip" data-count="">${ico('plus')}Others</button>
+    </div>
+    <div class="count-panel" id="countList" ${open ? '' : 'hidden'}>
+      ${COUNTS.map(([k, l]) => `<button type="button" class="chip" data-count="${k}" ${used.has(k) ? 'disabled' : ''}>${ico('plus')}${l}</button>`).join('')}
+    </div>
+    ${m.length ? `<div class="counts">${m.map((x, i) => {
+      const nameLabel = (COUNTS.find(c => c[0] === x.name) || [])[1];
+      const rm = `<button type="button" class="rm sm" data-rmcount="${i}" aria-label="Remove ${esc(nameLabel || x.name || 'this count')}" title="Remove">${ico('x')}</button>`;
+      const num = `<input type="text" inputmode="numeric" id="f-m${i}" data-mi="${i}" data-mk="n" value="${esc(x.n)}" placeholder="e.g. 30" ${nameLabel ? '' : `aria-label="Number of ${esc(x.name || 'items')}"`}>`;
+      return nameLabel
+        ? `<div class="count-box"><label for="f-m${i}">${nameLabel}</label><div class="count-row">${num}${rm}</div></div>`
+        : `<div class="count-box wide"><label for="f-mn${i}">Other count</label><div class="count-row other">
+            <input type="text" id="f-mn${i}" data-mi="${i}" data-mk="name" value="${esc(x.name)}" placeholder="e.g. Subscribers">${num}${rm}</div></div>`;
+    }).join('')}</div>` : ''}</div>`;
+}
+
+function demoField(e) {
+  const box = infoBoxOf(e.platform), input = (k, ph) => `<input type="text" id="f-${k}" data-f="${k}" value="${esc(e[k] || '')}" placeholder="${ph}" aria-label="${ph}">`;
+  if (box === 'location') return `<fieldset class="demo arrest"><legend>Location</legend>${input('locListed', 'Listed location (City, State)')}</fieldset>`;
+  if (box === 'edu') return `<fieldset class="demo arrest"><legend>Education details</legend><div class="row2">${input('eduSchool', 'School name')}${input('eduYear', 'Class of (year)')}</div></fieldset>`;
+  const rows = box === 'work' ? DEMO_ROWS.filter(([c]) => c === 'cWork' || c === 'cSchool') : DEMO_ROWS;
+  const row = ([c, inputs]) => `<div class="demo-row">
+      <input type="checkbox" data-f="${c}" ${e[c] ? 'checked' : ''} aria-label="Include ${esc(inputs.map(i => i[1].replace(/ \(.*/, '')).join(' and '))} in the report">
+      <div class="${inputs.length > 1 ? 'pair' : ''}">${inputs.map(([k, ph]) =>
+        `<input type="text" id="f-${k}" data-f="${k}" data-check="${c}" value="${esc(e[k] || '')}" placeholder="${ph}" aria-label="${ph}">`).join('')}</div></div>`;
+  return `<fieldset class="demo"><legend>Other Information</legend>${rows.map(row).join('')}
+    <span class="hint">Typing ticks a row. Untick it to leave it out of the report.</span></fieldset>`;
+}
+function rhField(e) {
+  const on = hasRH(e);
+  return `<div class="field"><span class="label" id="lt-rh">Relevant information</span>
+    <div class="seg find" role="radiogroup" aria-labelledby="lt-rh">
+      <label><input type="radio" name="hasRH" value="" ${on ? '' : 'checked'}>No finding</label>
+      <label><input type="radio" name="hasRH" value="1" ${on ? 'checked' : ''}>Finding</label>
+    </div>
+    ${on ? `<div class="field"><label for="f-rh">What was found (full sentence)</label><textarea id="f-rh" data-f="rh" placeholder="e.g. Photos of the subject's injury were found.">${esc(e.rh || '')}</textarea></div>` : ''}</div>`;
+}
+
+function fieldHTML(e, [k, label, ph, kind, opts]) {
+  if (kind === 'rich') return richField(e, k, label, ph);
+  if (kind === 'counts') return countsField(e, label);
+  if (kind === 'rh') return rhField(e);
+  if (kind === 'demo') return demoField(e);
+  if (kind === 'arrest') {
+    const box = (k, ph) => `<input type="text" id="f-${k}" data-f="${k}" value="${esc(e[k] || '')}" placeholder="${ph}" aria-label="${ph.replace(/ \(.*/, '')}">`;
+    return `<fieldset class="demo arrest"><legend>${label}</legend>
+      ${box('aCounty', 'County & state (e.g. Hillsborough County, Florida)')}
+      <div class="row2">${box('aDate', 'Date (e.g. 11/05/2002)')}${box('aCharge', 'Charge description')}</div>
+      <span class="hint">Writes "The subject was booked in … on … for …", leaving out what's empty.</span></fieldset>`;
+  }
+  if (kind === 'infos') {
+    const on = infosOf(e);
+    return `<fieldset class="field infos"><legend class="label">${label}<span class="req">Required</span></legend><div class="ticks">${INFO.map(([k, l], i) =>
+      `<label><input type="checkbox" ${i ? '' : 'id="f-info"'} data-info="${k}" ${on.includes(k) ? 'checked' : ''}>${l}</label>`).join('')}</div>
+      ${on.includes('other') ? `<input type="text" id="f-infoOther" data-f="infoOther" value="${esc(e.infoOther || '')}" placeholder="e.g. property related" aria-label="Other information type, as it should read in the report" style="margin-top:8px">
+      <span class="hint">Written as typed: "contains … property related information".</span>` : ''}</fieldset>`;
+  }
+  const id = `f-${k}`, val = esc(e[k] ?? '');
+  if (kind === 'check') return `<label class="check"><input type="checkbox" id="${id}" data-f="${k}" ${e[k] ? 'checked' : ''}> ${label}</label>`;
+  const req = REQUIRED.has(k) ? '<span class="req">Required</span>' : '';
+  let input;
+  if (kind === 'select') input = `<select id="${id}" data-f="${k}">${opts.map(o => `<option ${e[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+  else if (kind === 'area') input = `<textarea id="${id}" data-f="${k}" placeholder="${esc(ph ? 'e.g. ' + ph : '')}">${val}</textarea>`;
+  else input = `<input type="text" id="${id}" data-f="${k}" value="${val}" placeholder="${esc(ph ? 'e.g. ' + ph : '')}">`;
+  return `<div class="field"><label for="${id}">${label}${req}</label>${input}</div>`;
+}
+
+function fieldsHTML(e, fs) {
+  let out = '';
+  for (let i = 0; i < fs.length; i++) {  // pair "half" fields side by side
+    if (fs[i][3] === 'half' && fs[i + 1]?.[3] === 'half') { out += `<div class="row2">${fieldHTML(e, fs[i])}${fieldHTML(e, fs[i + 1])}</div>`; i++; }
+    else out += fieldHTML(e, fs[i]);
+  }
+  return out;
+}
+
+function fieldsFor(e) {
+  if (e.type === 'account') return e.possible ? FIELDS.possible : FIELDS.account;
+  if (e.type === 'pse') return e.possible ? FIELDS.psePossible : FIELDS.pse;
+  if (e.type === 'business' && e.possible) return isGoogle(e) ? [['site', 'Website name', 'Somallybeauty'], FOUND_BY] : FIELDS.possible;
+  if (e.type === 'business' && isGoogle(e)) return FIELDS.website;
+  return FIELDS[e.type];
+}
+
+function renderCard() {
+  const card = $('card'), n = S.entries.length;
+  S.page = Math.min(Math.max(S.page, 0), Math.max(n - 1, 0));
+  renderTabs();
+  if (!n) { card.innerHTML = `<div class="editor empty">No findings yet. Pick a site above to add one.<br>With no findings, the report says no social media presence was found.</div>`; return; }
+  const e = S.entries[S.page], kinds = isGoogle(e) ? KINDS_GOOGLE : KINDS_SOCIAL;
+  const canPossible = e.type === 'account' || e.type === 'pse' || e.type === 'business';
+  const fs = fieldsFor(e), main = fs.filter(f => !MORE.has(f[0])), more = fs.filter(f => MORE.has(f[0]));
+  const g = groups()[groupOf(S.page)], pos = g.idx.indexOf(S.page);
+  const pager = g.idx.length > 1 ? `<div class="sub-pager" aria-label="${esc(e.platform)} findings">
+      <button type="button" class="rm sm" data-sub="-1" aria-label="Previous ${esc(e.platform)} finding" ${pos ? '' : 'disabled'}>${ico('prev')}</button>
+      <span aria-live="polite"><b>${esc(kindLabel(e))}</b> · ${pos + 1} of ${g.idx.length}</span>
+      <button type="button" class="rm sm" data-sub="1" aria-label="Next ${esc(e.platform)} finding" ${pos < g.idx.length - 1 ? '' : 'disabled'}>${ico('next')}</button>
+    </div>` : '';
+  card.innerHTML = `<div class="editor" role="tabpanel" aria-labelledby="tab${groupOf(S.page)}">
+    <div class="ed-head">
+      ${badge(e.platform, domainOf(e.platform))}
+      <h3>${esc(e.platform)}</h3>
+      ${canPossible ? `<div class="seg" role="radiogroup" aria-label="Match type">
+        <label><input type="radio" name="match" value="" ${!e.possible ? 'checked' : ''}>Match</label>
+        <label><input type="radio" name="match" value="1" ${e.possible ? 'checked' : ''}>Possible match</label>
+      </div>` : ''}
+      <button type="button" class="rm" id="delEntry" aria-label="Remove this ${esc(e.platform)} finding" title="Remove this finding" disabled>${ico('x')}</button>
+    </div>
+    ${e.type === 'record' ? '' : `<div class="ed-kind"><div class="seg" role="radiogroup" aria-label="Kind of finding">
+      ${kinds.map(([k, l]) => `<label><input type="radio" name="kind" value="${k}" ${e.type === k ? 'checked' : ''}>${l}</label>`).join('')}
+    </div></div>`}
+    ${fieldsHTML(e, main)}
+    ${more.length ? `<details class="more" ${more.some(f => e[f[0]] === true || richText(e[f[0]])) ? 'open' : ''}><summary>More details: public media, shared account</summary>${fieldsHTML(e, more)}</details>` : ''}
+    <div class="ed-tools">
+      ${pager}
+      <button type="button" class="text-btn" data-addsite="${esc(e.platform)}">Add another ${esc(e.platform)} finding</button>
+    </div>
+    </div>`;
+  // a short pause so a double-click on Remove can't take the next finding too
+  setTimeout(() => { const d = $('delEntry'); if (d) d.disabled = false; }, 400);
+}
+
+function urlHint(val) {
+  return badUrl(val) ? `<span class="err">Won't be linked. Check the address starts with https://</span>` : '';
+}
+function renderRels() {
+  $('rels').innerHTML = S.rels.map((r, i) => `
+    <div class="rel-row">
+      <span class="rel-tag">${r.kind === 'associate' ? 'Associate' : 'Relative'}</span>
+      <input type="text" data-rel="${i}" data-rk="name" value="${esc(r.name)}" placeholder="Name" aria-label="${r.kind === 'associate' ? 'Associate' : 'Relative'} ${i + 1} name">
+      <div><input type="url" data-rel="${i}" data-rk="url" value="${esc(r.url)}" placeholder="Profile URL" aria-label="${r.kind === 'associate' ? 'Associate' : 'Relative'} ${i + 1} profile URL"${badUrl(r.url) ? ' aria-invalid="true"' : ''}>${urlHint(r.url)}</div>
+      <button type="button" class="rm" data-delrel="${i}" aria-label="Remove ${esc(r.name || 'this relative')}" ${S.rels.length > 1 ? '' : 'disabled'}>${ico('x')}</button>
+    </div>`).join('');
+  for (const id of ['relBody', 'relFindWrap', 'relRHWrap']) { $(id).classList.toggle('off', !S.hasRel); $(id).inert = !S.hasRel; }
+  $('relRHWrap').hidden = !S.relHasRH;
+}
+
+
+function syncTop() {
+  const set = (name, val) => document.querySelectorAll(`input[name=${name}]`).forEach(r => r.checked = r.value === val);
+  set('report', S.report); set('gender', S.pron);
+  set('hasRel', S.hasRel ? '1' : ''); set('chubbs', S.chubbs ? '1' : '');
+  set('relHas', S.relHasRH ? '1' : ''); set('finalHas', S.finalHasRH ? '1' : '');
+  $('relRH').value = S.relRH; $('finalRH').value = S.finalRH;
+  $('finalRHWrap').hidden = !S.finalHasRH;
+}
+
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const update = () => { if (pruneSites()) renderSites(); save(); ui.warn = false; ui.undo = ''; if (ui.copiedAt) ui.edited = true; renderPreview(); renderStatus(); };
+const focusTab = () => ($(`tab${groupOf(S.page)}`) || $('copyAll')).focus();
+function openGroup(gi) {
+  const g = groups()[gi]; if (!g) return;
+  const keep = S.entries.indexOf(ui.last[g.platform]);
+  openEntry(g.idx.includes(keep) ? keep : g.idx[0], false);
+}
+const renderAll = () => { renderSites(); renderCard(); renderRels(); update(); };
+
+/* ---------- navigation ---------- */
+function openEntry(i, focusKey) {
+  S.page = i; if (S.entries[i]) ui.last[S.entries[i].platform] = S.entries[i]; renderSites(); renderCard(); save(); renderPreview(); renderStatus();
+  const el = focusKey ? $(`f-${focusKey}`) : null;
+  if (el) { el.closest('details')?.setAttribute('open', ''); el.focus(); el.scrollIntoView({ block: 'center' }); }
+  else { $('tabs').scrollIntoView({ block: 'nearest' }); if (focusKey === false) focusTab(); }
+  $('highlights').querySelector('.current')?.scrollIntoView({ block: 'nearest' });
+}
+function goTo(ref) {
+  if (ref === 'gender') { const r = document.querySelector('input[name=gender]'); r.focus(); r.scrollIntoView({ block: 'center' }); return; }
+  if (ref === 'relRH' || ref === 'finalRH') { $(ref).focus(); $(ref).scrollIntoView({ block: 'center' }); return; }
+  const [i, k] = ref.split(':'); openEntry(+i, k);
+}
+function firstProblem() {
+  const g = $('highlights').querySelector('.gap[data-go]');
+  if (g) return goTo(g.dataset.go);
+  const r = S.rels.findIndex(x => badUrl(x.url));
+  if (r >= 0) document.querySelector(`[data-rel="${r}"][data-rk="url"]`)?.focus();
+}
+
+/* ---------- events ---------- */
+const cur = () => S.entries[S.page];
+$('form').addEventListener('change', ev => {
+  const t = ev.target;
+  if (t.type === 'url' && t.dataset.rel) {  // tidy a bare "facebook.com/x" into a link on leaving the field
+    const fixed = normUrl(t.value);
+    t.value = fixed; S.rels[+t.dataset.rel].url = fixed;
+    const bad = badUrl(fixed), hint = t.parentElement.querySelector('.err');
+    if (bad) t.setAttribute('aria-invalid', 'true'); else t.removeAttribute('aria-invalid');
+    if (bad && !hint) t.insertAdjacentHTML('afterend', urlHint(fixed)); else if (!bad) hint?.remove();
+  } else if (t.name === 'report') S.report = t.value;
+  else if (t.name === 'gender') S.pron = t.value;
+  else if (t.name === 'hasRel') { S.hasRel = !!t.value; renderRels(); }
+  else if (t.name === 'chubbs') S.chubbs = !!t.value;  // saved for the Chubbs format; no effect on the report yet
+  else if (t.name === 'relHas') { S.relHasRH = !!t.value; renderRels(); if (S.relHasRH) $('relRH').focus(); }
+  else if (t.name === 'finalHas') { S.finalHasRH = !!t.value; $('finalRHWrap').hidden = !S.finalHasRH; if (S.finalHasRH) $('finalRH').focus(); }
+  else if (t.name === 'kind') { cur().type = t.value; sortEntries(); renderCard(); }
+  else if (t.name === 'match') { cur().possible = !!t.value; sortEntries(); renderCard(); }
+  else if (t.name === 'hasRH') { cur().hasRH = !!t.value; renderCard(); if (cur().hasRH) $('f-rh').focus(); }
+  else if (t.dataset.f && t.type === 'checkbox') cur()[t.dataset.f] = t.checked;
+  else if (t.dataset.info) {
+    const e = cur(); e.infos = INFO.map(([k]) => k).filter(k => k === t.dataset.info ? t.checked : infosOf(e).includes(k)); delete e.info;
+    if (t.dataset.info === 'other') { renderCard(); if (t.checked) $('f-infoOther').focus(); }
+  }
+  else return;
+  update();
+});
+$('form').addEventListener('input', ev => {
+  const t = ev.target;
+  if (t.classList.contains('rich')) {
+    if (!t.textContent.trim() && t.innerHTML) t.innerHTML = '';  // keep the placeholder showing when cleared
+    cur()[t.dataset.f] = cleanRich(t.innerHTML);
+  } else if (t.dataset.mi) cur().metrics[+t.dataset.mi][t.dataset.mk] = t.value;
+  else if (t.dataset.k) S[t.dataset.k] = t.value;
+  else if (t.dataset.f && t.type !== 'checkbox') {
+    const e = cur(); e[t.dataset.f] = t.value;
+    if (t.dataset.check) {
+      const row = DEMO_ROWS.find(x => x[0] === t.dataset.check)[1];
+      e[t.dataset.check] = row.some(([k]) => (e[k] || '').trim());
+      t.closest('.demo-row').querySelector('input[type=checkbox]').checked = e[t.dataset.check];
+    }
+  }
+  else if (t.dataset.rel) S.rels[+t.dataset.rel][t.dataset.rk] = t.value;
+  else return;
+  update();
+});
+
+function addFinding(platform) {
+  const google = platform === 'Google';
+  const e = { platform, type: google ? 'pse' : recordNoun(platform) ? 'record' : 'account', infos: google ? ['personal'] : undefined, noun: 'photo', hasRH: false, seq: nextSeq() };
+  S.entries.push(e); sortEntries(e);
+  renderSites(); renderCard(); update();
+  $('card').querySelector('.rich, input[type=text], textarea')?.focus();
+}
+
+/* links inside rich fields */
+let linkRange = null;
+const markPending = rg => { if (window.CSS?.highlights) rg ? CSS.highlights.set('pending', new Highlight(rg)) : CSS.highlights.delete('pending'); };
+const closeLinkRow = k => { $(`lr-${k}`).hidden = true; markPending(null); linkRange = null; };
+const anchorAt = field => {
+  const sel = getSelection(); if (!sel.rangeCount) return null;
+  const n = sel.anchorNode, el = n && (n.nodeType === 1 ? n : n.parentElement);
+  const a = el?.closest('a'); return a && field.contains(a) ? a : null;
+};
+function openLinkRow(k, range, href = '') {
+  linkRange = range; markPending(range);
+  $(`lr-${k}`).hidden = false; $(`lu-${k}`).value = href; $(`lu-${k}`).removeAttribute('aria-invalid'); $(`lu-${k}`).focus();
+}
+// show where a link points when the cursor is in it, with Edit and Unlink
+document.addEventListener('selectionchange', () => {
+  document.querySelectorAll('.rich').forEach(field => {
+    const info = $(`li-${field.dataset.f}`); if (!info) return;
+    const a = anchorAt(field);
+    if (!a) { if (!info.contains(document.activeElement)) info.hidden = true; return; }
+    info.hidden = false;
+    info.innerHTML = `Links to <a href="${esc(a.getAttribute('href'))}" target="_blank" rel="noopener">${esc(a.getAttribute('href'))}</a>
+      <button type="button" class="text-btn" data-editlink="${field.dataset.f}">Edit</button>
+      <button type="button" class="text-btn danger" data-unlink="${field.dataset.f}">Unlink</button>`;
+    info._a = a;
+  });
+});
+function unlink(k) {
+  const a = $(`li-${k}`)._a, field = $(`f-${k}`); if (!a || !field.contains(a)) return;
+  a.replaceWith(...a.childNodes); $(`li-${k}`).hidden = true; $(`h-${k}`).textContent = 'Link removed.';
+  field.dispatchEvent(new Event('input', { bubbles: true })); field.focus();
+}
+function editLink(k) {
+  const a = $(`li-${k}`)._a; if (!a) return;
+  const rg = document.createRange(); rg.selectNodeContents(a); openLinkRow(k, rg, a.getAttribute('href'));
+}
+function startLink(k) {
+  const field = $(`f-${k}`), sel = getSelection(), hint = $(`h-${k}`);
+  const r = sel.rangeCount ? sel.getRangeAt(0) : null;
+  if (!r || !field.contains(r.commonAncestorContainer)) { field.focus(); hint.textContent = 'Select the words to link first, then press Link.'; return; }
+  const inLink = anchorAt(field);
+  if (inLink) {  // already a link: edit where it points
+    const range = document.createRange(); range.selectNodeContents(inLink); openLinkRow(k, range, inLink.getAttribute('href')); return;
+  }
+  if (r.collapsed) { field.focus(); hint.textContent = 'Select the words to link first, then press Link.'; return; }
+  openLinkRow(k, r.cloneRange());
+}
+function applyLink(k) {
+  const input = $(`lu-${k}`), url = normUrl(input.value), hint = $(`h-${k}`);
+  if (!goodUrl(url)) { input.setAttribute('aria-invalid', 'true'); hint.textContent = "That address can't be linked. Paste a full link starting with https://"; return; }
+  const field = $(`f-${k}`), sel = getSelection();
+  field.focus(); sel.removeAllRanges(); sel.addRange(linkRange);
+  document.execCommand('createLink', false, url);
+  sel.collapseToEnd(); closeLinkRow(k);
+  hint.textContent = 'Linked. Put the cursor in the linked words to edit or unlink it.';
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+}
+$('form').addEventListener('mousedown', ev => { if (ev.target.closest('[data-link], [data-editlink], [data-unlink]')) ev.preventDefault(); }); // keep the text selection
+$('form').addEventListener('paste', ev => {
+  const t = ev.target.closest?.('.rich');
+  if (!t) return;
+  ev.preventDefault();
+  const html = ev.clipboardData.getData('text/html'), text = ev.clipboardData.getData('text/plain');
+  let clean = html ? cleanRich(html, true, t.dataset.f === 'sites' ? ', ' : ' ') : esc(t.dataset.f === 'sites' ? lines(text).join(', ') : text).replace(/\s+/g, ' ');
+  if (t.dataset.f === 'sites') clean = clean.replace(/(\s*,\s*)+/g, ', ').replace(/^, |, $/g, '');
+  document.execCommand('insertHTML', false, clean);
+});
+$('form').addEventListener('keydown', ev => {
+  const rich = ev.target.closest?.('.rich');
+  if (rich && (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); startLink(rich.dataset.f); }
+  if (rich && ev.key === 'Enter') ev.preventDefault();  // one-line field
+  const lu = ev.target.id?.startsWith('lu-') ? ev.target.id.slice(3) : null;
+  if (lu && ev.key === 'Enter') { ev.preventDefault(); applyLink(lu); }
+  if (lu && ev.key === 'Escape') { ev.preventDefault(); closeLinkRow(lu); $(`f-${lu}`).focus(); }
+  // arrow keys move between finding tabs
+  if (ev.target.closest?.('.tab') && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ev.key)) {
+    ev.preventDefault();
+    const last = groups().length - 1, g = groupOf(S.page);
+    openGroup(ev.key === 'Home' ? 0 : ev.key === 'End' ? last : Math.min(last, Math.max(0, g + (ev.key === 'ArrowRight' ? 1 : -1))));
+  }
+  // type a letter on a site chip to jump to the next site starting with it
+  if (ev.target.closest?.('.site') && /^[a-z]$/i.test(ev.key) && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+    const chips = [...document.querySelectorAll('#sites .site[data-site]')], from = chips.indexOf(ev.target.closest('.site'));
+    const next = [...chips.slice(from + 1), ...chips.slice(0, from + 1)].find(c => c.dataset.site[0].toLowerCase() === ev.key.toLowerCase());
+    if (next) { ev.preventDefault(); next.focus(); }
+  }
+});
+
+$('form').addEventListener('click', ev => {
+  const b = ev.target.closest('button');
+  if (!b) return;
+  if (b.dataset.site) {
+    // a site that already has findings opens them (cycling); "Add another" lives on the card
+    const mine = S.entries.map((e, i) => e.platform === b.dataset.site ? i : -1).filter(i => i >= 0);
+    if (mine.length) openEntry(mine.find(i => i > S.page) ?? mine[0]); else addFinding(b.dataset.site);
+  } else if (b.dataset.group) openGroup(+b.dataset.group);
+  else if (b.dataset.addsite) addFinding(b.dataset.addsite);
+  else if (b.id === 'addSite') { $('siteForm').reset(); hideSuggestions(); $('siteDlg').showModal(); }
+  else if (b.dataset.link) startLink(b.dataset.link);
+  else if (b.dataset.applylink) applyLink(b.dataset.applylink);
+  else if (b.dataset.sub) { const g = groups()[groupOf(S.page)], p = g.idx.indexOf(S.page) + +b.dataset.sub; if (g.idx[p] != null) openEntry(g.idx[p], false); $('card').querySelector(`[data-sub="${b.dataset.sub}"]:not(:disabled)`)?.focus(); }
+  else if (b.dataset.cancellink) { closeLinkRow(b.dataset.cancellink); $(`f-${b.dataset.cancellink}`).focus(); }
+  else if (b.dataset.editlink) editLink(b.dataset.editlink);
+  else if (b.dataset.unlink) unlink(b.dataset.unlink);
+  else if ('countlist' in b.dataset) { ui.countList = !ui.countList; renderCard(); $('card').querySelector('[data-countlist]').focus(); }
+  else if ('preset' in b.dataset) {
+    const e = cur(), m = (e.metrics ||= []), before = m.length;
+    PRESET.forEach(k => { if (!m.some(x => x.name === k)) m.push({ name: k, n: '' }); });
+    renderCard(); update(); $(`f-m${before}`)?.focus();
+  } else if ('count' in b.dataset) {
+    const e = cur(); (e.metrics ||= []).push({ name: b.dataset.count, n: '' });
+    const i = e.metrics.length - 1; renderCard(); update(); $(b.dataset.count ? `f-m${i}` : `f-mn${i}`).focus();
+  } else if (b.dataset.rmcount) { cur().metrics.splice(+b.dataset.rmcount, 1); renderCard(); update(); }
+  else if (b.id === 'delEntry') {
+    const name = cur().platform, site = S.custom.find(x => x[0] === name);
+    ui.removed.push({ entry: S.entries.splice(S.page, 1)[0], at: S.page, site });
+    renderSites(); renderCard(); update();
+    offerUndo(`Removed the ${name} finding.`);
+  }
+  else if (b.dataset.addrel) {
+    const last = S.rels.at(-1), kind = b.dataset.addrel === 'associate' ? 'associate' : undefined;
+    if (last && !last.name.trim() && !last.url.trim()) last.kind = kind; else S.rels.push({ name: '', url: '', kind });
+    renderRels(); $('rels').querySelector('.rel-row:last-child input[type=text]')?.focus(); update();
+  }
+  else if (b.dataset.delrel) { S.rels.splice(+b.dataset.delrel, 1); renderRels(); update(); }
+});
+$('highlights').addEventListener('click', ev => {
+  const g = ev.target.closest('.gap[data-go]');
+  if (g) return goTo(g.dataset.go);
+  const item = ev.target.closest('[data-entry]');
+  if (item && !ev.target.closest('a')) openEntry(+item.dataset.entry);
+});
+
+/* add / remove sites */
+// the case system's "Add Network" list (its Data group left out), offered as suggestions
+const NETWORKS = {"Social networks": ["Facebook", "Twitter", "Tumblr", "Vine", "Foursquare", "YouTube", "LinkedIn", "Instagram", "Google", "ABN", "Pinterest", "Strava", "TikTok", "Threads", "Bluesky"], "Other social networks": ["Google +", "meetup.com", "Classmates.com", "Myspace.com", "CouchSurfing.com", "bebo.com", "orkut.com", "MyLife.com", "plaxo.com", "flickr.com", "Flixster.com", "Soundcloud", "OpenDiary.com", "Spring.me", "Xanga.com", "gaiaonline.com", "DeviantArt.com", "vk", "hootsuite", "experienceproject", "about", "familiar", "ask.fm", "Etoro", "Habbo", "Kickstarter", "Kik", "klear", "Gravatar", "sendy.co", "boonex", "4networking.biz", "angel.co", "allthepeople.net", "Klout", "ravelry", "craftsy", "TheKnot", "Twoo", "GoFundMe", "Meetme", "Theladbible.com", "Disqus", "YouCaring", "OK.ru", "Snapchat", "Quora", "Linktree", "Citizen", "Truth Social", "Mastodon"], "People search engines": ["Pipl", "Wink", "Hi5", "Tagged", "Spock", "123 People", "Spokeo", "instantcheckmate", "peoplesmart", "peoplefinders", "zabasearch", "Intelius", "datacrowd", "checkpeople", "Zoominfo", "411", "Abika", "Better Business Bureau", "Peek You", "White Pages", "Radaris", "Us Search", "Yasni", "HR", "Private Eye", "Rocket Reach", "SignalHire"], "Blogs/forums": ["Wordpress", "LiveJournal", "Blogger", "Squarespace", "Postach.io", "Sett", "Medium", "StumbleUpon", "archive", "reddit", "snopes", "delicious", "issuu", "blog", "gather", "squidoo", "Digg", "Blogspot", "Wordpress.org", "Wikia.com", "Whirlpool.net.au", "Blogster"], "Pictures and video": ["Flickr", "Picasa", "Pinterest", "Flixster", "photobucket", "exaltation", "featureshoot", "whatstrending", "sportsmanspinboard", "imgur", "dailymotion", "fotki", "twitpic", "giphy", "pradux", "twibfy", "vimeo", "fotopedia", "mobypicture", "slideshare", "tinypic", "blinkx", "shutterfly", "Flipagram", "VSCO", "Twitch.tv"], "Music websites": ["Last.fm", "Pandora", "Myspace", "Ilike", "spotify", "iheartradio", "reverbnation", "bandcamp", "studio360", "Mixcrate.com", "MixCloud.com"], "Dating websites": ["Match.com", "eHarmony", "Mate1", "POF", "SparkNetworks", "Chemistry", "skyrock", "fotolog", "blackplanet", "zoosk", "Spark", "OkCupid", "ashleymadison", "adultfriendfinder", "badoo", "christianmingle", "blackpeoplemeet", "howaboutwe", "Passion", "friendfinder", "beautifulpeople", "Tinder", "RSVP", "Eharmony", "XXX Blackbook"], "Geo social networks": ["Zomato", "Tripadvisor", "Gowalla", "Wekho", "yellowpagesgoesgreen", "exploroo", "gapyear", "eventbrite", "Yelp", "Wechat", "Weibo", "QQmail", "Zomato"], "News and media websites": ["LA Times", "CNN", "NY Times", "theparisreview", "singularityhub", "ssireview", "politico", "bagnewsnotes", "thinkprogress", "govtrack", "valetmag", "blessthisstuff", "dappered", "thedialy-beast", "postdesk", "whowhatwhy", "buzzfeed", "uproxx", "fastcoexist", "wired", "cdc", "bbc", "Washingtonpost", "forbes", "reuters", "Usatoday", "Cnet", "dailydot", "care2", "bloomberg", "foxnews", "businessweek", "mashable", "the australian", "SBS", "ABC", "The Age", "Heraldsun", "News", "Smh", "adelaidenow", "Australian Financial Review", "Canberra Times", "Courier Mail", "Hobart Mercury", "Dailytelegraph", "Only Fans"], "Online commerce": ["Ebay", "Amazon", "Epinions", "Etsy", "Craigslist", "Backpage", "Gumtree.com.au", "Graysonline.com", "Alibaba.com", "Tradingpost.com.au", "Letgo", "Poshmark", "OfferUP", "Venmo", "Cash App", "Nextdoor"], "Reverse image search": ["Google", "Tineye"], "Search engines": ["Google", "Yahoo", "Bing", "Ask", "AOL", "excite", "mamma", "dogpile", "Lycos", "search", "msn", "live.com"], "Mugshots / criminal / court records": ["checkpeople", "pacer", "familywatchdog", "nsopr", "fbi", "icrimewatch", "Mugshot"], "Phone searches": ["checkpeople", "whitepages.com.au", "yellowpages.com.au", "reverseaustralia.com"], "Directories": ["Manta", "anywho", "yext"], "Australian media sites": ["theaustralian.com.au", "SBS.com.au", "ABC.com.au", "The Age.com.au", "Heraldsun.com.au", "News.com.au", "Smh.com.au", "adelaidenow.com.au", "afr.com", "Canberra Times", "Courier Mail", "Hobart Mercury", "Dailytelegraph.com.au"]};
+// all lower case: capitalise the first letter; any capital already in it (eHarmony, OK.ru): keep it as written
+const capFirst = n => { n = n.trim(); return n && n === n.toLowerCase() ? n[0].toUpperCase() + n.slice(1) : n; };
+const domainFor = name => { const known = Object.entries(NET_DOMAINS).find(([k]) => k.toLowerCase() === name.trim().toLowerCase()); if (known) return known[1]; const n = name.trim().toLowerCase(); return n.includes('.') ? n.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '') : n.replace(/[^a-z0-9]/g, '') + '.com'; };
+const NET_ITEMS = (() => {
+  const seen = new Set(BUILT_IN.map(([n]) => n.toLowerCase()));
+  return Object.entries(NETWORKS).flatMap(([group, names]) => names.filter(n => !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase())).map(name => ({ name: capFirst(name), group })));
+})();
+// a suggestion list built into the dialog (the browser's own pop-up doesn't show everywhere)
+const sug = { items: [], active: -1 };
+function showSuggestions() {
+  const q = $('siteName').value.trim().toLowerCase(), list = $('siteSuggest');
+  const taken = new Set(S.custom.map(([n]) => n.toLowerCase()));
+  sug.items = !q ? [] : NET_ITEMS.filter(x => x.name.toLowerCase().includes(q) && !taken.has(x.name.toLowerCase()))
+    .sort((a, b) => b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q)).slice(0, 8);
+  sug.active = sug.items.length ? 0 : -1;
+  list.innerHTML = sug.items.map((x, i) => `<li role="option" id="sug${i}" data-i="${i}" aria-selected="${i === sug.active}"><span>${esc(x.name)}</span><small>${esc(x.group)}</small></li>`).join('');
+  list.hidden = !sug.items.length;
+  $('siteName').setAttribute('aria-expanded', String(!list.hidden));
+  $('siteName').setAttribute('aria-activedescendant', sug.active >= 0 ? 'sug0' : '');
+}
+function moveSuggestion(d) {
+  if (!sug.items.length) return;
+  sug.active = (sug.active + d + sug.items.length) % sug.items.length;
+  $('siteSuggest').querySelectorAll('li').forEach((li, i) => li.setAttribute('aria-selected', String(i === sug.active)));
+  $(`sug${sug.active}`).scrollIntoView({ block: 'nearest' });
+  $('siteName').setAttribute('aria-activedescendant', `sug${sug.active}`);
+}
+function pickSuggestion(i) {
+  const x = sug.items[i]; if (!x) return;
+  $('siteName').value = x.name; $('siteName').dispatchEvent(new Event('input', { bubbles: true }));
+  hideSuggestions();
+}
+function hideSuggestions() { $('siteSuggest').hidden = true; sug.items = []; $('siteName').setAttribute('aria-expanded', 'false'); }
+$('siteSuggest').addEventListener('mousedown', ev => { const li = ev.target.closest('li'); if (li) { ev.preventDefault(); pickSuggestion(+li.dataset.i); } });
+$('siteName').addEventListener('keydown', ev => {
+  const open = !$('siteSuggest').hidden;
+  if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { if (open) { ev.preventDefault(); moveSuggestion(ev.key === 'ArrowDown' ? 1 : -1); } }
+  else if (ev.key === 'Enter' && open && sug.active >= 0) { ev.preventDefault(); ev.stopPropagation(); pickSuggestion(sug.active); }
+  else if (ev.key === 'Escape' && open) { ev.preventDefault(); ev.stopPropagation(); hideSuggestions(); }
+});
+$('siteName').addEventListener('blur', () => setTimeout(hideSuggestions, 100));
+$('siteName').addEventListener('input', ev => {
+  ev.target.setCustomValidity('');
+  if (ev.isTrusted) showSuggestions();
+  $('siteDomain').placeholder = 'e.g. ' + (ev.target.value.trim() ? domainFor(ev.target.value) : 'snapchat.com');
+});
+$('siteForm').addEventListener('keydown', ev => {
+  if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') { ev.preventDefault(); $('siteForm').requestSubmit($('siteForm').querySelector('button[value=add]')); }
+});
+$('siteForm').addEventListener('submit', ev => {
+  if (ev.submitter?.value !== 'add') return;
+  const name = capFirst($('siteName').value);
+  if (allSites().some(s => s[0].toLowerCase() === name.toLowerCase())) {
+    ev.preventDefault();
+    $('siteName').setCustomValidity(`${name} is already in the list.`);
+    $('siteName').reportValidity();
+    return;
+  }
+  const domain = $('siteDomain').value.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '') ||
+    domainFor(name);
+  S.custom.push([name, domain]);
+  setTimeout(() => addFinding(name));  // after the dialog hands focus back
+});
+
+/* removing and clearing act at once and offer Undo instead of a blocking confirm */
+const keepUndo = () => localStorage.setItem(UNDO_KEY, JSON.stringify(S));
+const offerUndo = msg => { ui.undo = msg; renderStatus(); $('undoClear').focus(); };
+$('clearBtn').addEventListener('click', () => {
+  keepUndo(); ui.removed = [];
+  S = structuredClone(BLANK); ui.copiedAt = null;
+  syncTop(); renderAll(); offerUndo('Report cleared.');
+});
+$('undoClear').addEventListener('click', () => {
+  if (ui.removed.length) {  // put the last removed finding back where it was, keeping later edits
+    const { entry, at, site } = ui.removed.pop();
+    if (site && !S.custom.some(x => x[0] === site[0])) S.custom.push(site);
+    S.entries.splice(Math.min(at, S.entries.length), 0, entry); sortEntries(entry);
+    renderSites(); renderCard(); update(); $('status').textContent = `Restored the ${entry.platform} finding.`;
+  } else {
+    try { S = { ...structuredClone(BLANK), ...JSON.parse(localStorage.getItem(UNDO_KEY)) }; } catch { return; }
+    syncTop(); renderAll(); $('status').textContent = 'Report restored.';
+  }
+  focusTab();
+});
+
+/* ---------- copy (rich text so bullets, bold and links survive in Word/Docs) ---------- */
+async function copyReport() {
+  const n = $('highlights').cloneNode(true);
+  n.querySelectorAll('mark').forEach(m => m.replaceWith(...m.childNodes));
+  n.querySelectorAll('[class], [data-go], [data-entry]').forEach(el => { el.removeAttribute('class'); el.removeAttribute('data-go'); el.removeAttribute('data-entry'); });
+  n.querySelector('li:last-child').innerHTML = `<b>${n.querySelector('li:last-child').innerHTML}</b>`;
+  n.removeAttribute('id'); n.style.cssText = 'font-family:Arial;font-size:11pt';
+  const text = [...$('highlights').children].map(li => '• ' + li.innerText.replace(/\n+/g, '\n\n')).join('\n\n');
+  ui.warn = false;
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([n.outerHTML], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
+    ui.copiedAt = new Date(); ui.edited = false; renderStatus();
+  } catch {
+    try { await navigator.clipboard.writeText(text); ui.copiedAt = new Date(); ui.edited = false; renderStatus(); $('status').textContent += ' (Plain text only.)'; }
+    catch { renderStatus(); $('status').textContent = 'Copy was blocked by the browser. Select the text on the sheet and copy it.'; }
+  }
+}
+function copyAll() {
+  if (problems().text) { ui.warn = true; renderStatus(); $('copyAnyway').focus(); return; }
+  copyReport();
+}
+$('copyAll').addEventListener('click', copyAll);
+$('toPreview').addEventListener('click', () => { $('sheet').scrollIntoView({ block: 'start' }); $('sheet').focus({ preventScroll: true }); });
+$('copyAnyway').addEventListener('click', copyReport);
+$('showGap').addEventListener('click', () => { ui.warn = false; renderStatus(); firstProblem(); });
+
+document.addEventListener('keydown', ev => {
+  if (!ev.altKey || !ev.shiftKey || ev.ctrlKey || ev.metaKey) return;
+  if (ev.code === 'KeyC') { ev.preventDefault(); copyAll(); }
+  else if (ev.code === 'ArrowLeft' && S.page > 0) { ev.preventDefault(); openEntry(S.page - 1); }
+  else if (ev.code === 'ArrowRight' && S.page < S.entries.length - 1) { ev.preventDefault(); openEntry(S.page + 1); }
+});
+
+/* ---------- self-check of the template rules ---------- */
+(() => {
+  const keep = S, strip = h => h.replace(/<[^>]+>/g, '');
+  S = structuredClone(BLANK); S.rels = [];
+  console.assert(relatives() === "Searches for the subject's relatives were also performed, but none were positively identified at this time.", 'rel 0');
+  S.rels = [{ name: 'Mary Jane', url: '' }, { name: 'Louie Jane', url: '' }];
+  console.assert(relatives().includes('and 2 were identified: Mary Jane and Louie Jane. These accounts were thoroughly investigated and no apparent'), 'rel 2');
+  S.relHasRH = true;
+  console.assert(relatives().includes('data-go="relRH"'), 'relatives finding without text is a gap');
+  S.hasRel = false;
+  console.assert(relatives().includes('none were positively identified'), 'rel false');
+  console.assert(join(['a', 'b', 'c']) === 'a, b, and c' && ord(2) === '2nd' && ord(11) === '11th' && art('Instagram') === 'An', 'helpers');
+  S.entries = [{ platform: 'Facebook', type: 'account' }, { platform: 'Instagram', type: 'account', possible: true },
+    { platform: 'Facebook', type: 'business' }, { platform: 'Google', type: 'pse' }];
+  console.assert(strip(finalBullet()).startsWith('In summation, 1 personal social media profile, a business page, a possible social media account, and a public search engine result were identified'), 'final');
+  console.assert(highlights()[2].includes('data-go="0:ids"'), 'gaps point at their field');
+  S.entries = [{ platform: 'Facebook', type: 'account', ids: 'first and last name', date: 'May 1, 2024',
+    metrics: [{ name: 'photos', n: '30' }, { name: 'followings', n: '1' }, { name: 'likes', n: 'multiple' }] }];
+  console.assert(strip(highlights()[2]).includes('This account has 30 photos, 1 following, and multiple likes.'), 'counts sentence');
+  console.assert(strip(highlights()[2]).includes('No apparent relevant information regarding the case was found on this account'), 'no finding');
+  S.entries[0].hasRH = true;
+  console.assert(highlights()[2].includes('data-go="0:rh"'), 'finding without text is a gap');
+  console.assert(cleanRich('date of birth as seen on <a href="https://fb.com/p/1" onclick="x()">this post</a><img src=x onerror="bad()">') ===
+    'date of birth as seen on <a href="https://fb.com/p/1">this post</a>', 'cleanRich keeps only text and safe links');
+  console.assert(!cleanRich('<a href="javascript:alert(1)">x</a>').includes('<a'), 'unsafe link dropped');
+  S.chubbs = false;
+  console.assert(rv('<a href="https://fb.com/p/1">post</a>').includes('<a href="https://fb.com/p/1">'), 'links always kept');
+  console.assert(normUrl('facebook.com/mj') === 'https://facebook.com/mj' && normUrl('javascript:alert(1)') === 'javascript:alert(1)', 'normUrl');
+  S.entries = [{ platform: 'Google', type: 'pse', sites: 'Mylife' }];
+  console.assert(strip(finalBullet()).includes('however, (he/she) was identified'), 'gender unset is a gap');
+  S.custom = [['Snapchat', 'snapchat.com'], ['Vimeo', 'vimeo.com'], ['Poshmark', 'poshmark.com']];
+  const mk = (platform, possible, seq, type = 'account') => ({ platform, type, possible, seq });
+  S.entries = [mk('Vimeo', false, 1), mk('Instagram', true, 2), mk('Facebook', false, 3), mk('Google', false, 4, 'pse'), mk('Snapchat', true, 5),
+    mk('TikTok', false, 6), mk('Facebook', true, 7), mk('Instagram', false, 8), mk('Snapchat', false, 9), mk('Facebook', false, 10),
+    mk('Poshmark', false, 11), mk('Facebook', true, 12), mk('Snapchat', false, 13), mk('Instagram', false, 14), mk('Vimeo', true, 15)];
+  sortEntries();
+  const order = S.entries.map(e => (e.possible ? 'P-' : '') + e.platform).join(',');
+  console.assert(order === 'Facebook,Facebook,Instagram,Instagram,TikTok,P-Facebook,P-Facebook,P-Instagram,Google,Snapchat,Snapchat,Vimeo,Poshmark,P-Snapchat,P-Vimeo', 'report order: ' + order);
+  console.assert(strip(highlights().join('')).includes('A 2nd possible Facebook account'), 'possible ordinal');
+  S.entries = S.entries.filter(e => e.platform !== 'Poshmark'); pruneSites();
+  console.assert(S.custom.map(x => x[0]).join() === 'Snapchat,Vimeo', 'added site without findings is removed');
+  S.pron = 'he';
+  const d = o => strip(demoText(o));
+  console.assert(d({ cFrom: 1, dFrom: 'Miami, Florida', cLives: 1, dLives: 'Los Angeles, California' }) === 'The subject is from Miami, Florida and is currently living in Los Angeles, California. ', 'from + lives');
+  console.assert(d({ cFrom: 1, dFrom: 'Miami, Florida', cLives: 1, dLives: 'miami florida' }) === 'The subject is currently living in miami florida. ', 'same city');
+  console.assert(d({ cFrom: 1, dFrom: 'Miami, Florida.' }) === 'The subject is from Miami, Florida. ', 'from only');
+  console.assert(d({ cLives: 1, dLives: 'Miami, Florida' }) === 'The subject is currently living in Miami, Florida. ', 'lives only');
+  console.assert(d({ cWork: 1, dWork: 'salesman', dEmployer: 'Dunder Mifflin', cSchool: 1, dSchool: 'UCLA' }) === 'He works as a salesman at Dunder Mifflin and he studied at UCLA. ', 'all three');
+  console.assert(d({ cWork: 1, dWork: 'accountant', cSchool: 1, dSchool: 'UCLA' }) === 'He works as an accountant and he studied at UCLA. ', 'work + school');
+  console.assert(d({ cWork: 1, dEmployer: 'Dunder Mifflin', cSchool: 1, dSchool: 'UCLA' }) === 'He works at Dunder Mifflin and he studied at UCLA. ', 'employer + school');
+  console.assert(d({ cWork: 1, dWork: 'salesman', dEmployer: 'Dunder Mifflin' }) === 'He works as a salesman at Dunder Mifflin. ', 'work + employer');
+  console.assert(d({ cFrom: 0, dFrom: 'Miami' }) === '', 'unticked row is left out');
+  S.pron = 'she';
+  console.assert(d({ cWork: 1, dWork: 'nurse', cSchool: 1, dSchool: 'UCLA' }) === 'She works as a nurse and she studied at UCLA. ', 'female');
+  S.entries = [{ platform: 'Facebook', type: 'account' }, { platform: 'Facebook', type: 'account', possible: true }, { platform: 'Google', type: 'pse' }, { platform: 'Facebook', type: 'account' }];
+  sortEntries();
+  console.assert(groups().map(g => g.platform + g.idx.length).join() === 'Facebook3,Google1', 'one tab per site');
+  S.entries = [{ platform: 'Facebook', type: 'account' }, { platform: 'Instagram', type: 'account' }, { platform: 'Mugshots', type: 'record', ids: 'first and last name' }];
+  console.assert(strip(highlights()[4]).startsWith('A Mugshot was identified by first and last name. No apparent relevant information regarding the case was found on it at this time.'), 'mugshot sentence');
+  console.assert(strip(finalBullet()).startsWith('In summation, 2 personal social media profiles and a Mugshot were identified'), 'mugshot summation');
+  console.assert(recordNoun('mugshots.com') === 'Mugshot' && !recordNoun('GoFundMe') && !recordNoun('Snapchat'), 'record detection');
+  const ie = inf => strip(infoText(inf));
+  console.assert(ie({ infos: ['personal', 'criminal', 'lawsuit'] }) === 'personal, criminal related, and lawsuit related' && ie({ infos: ['employment'] }) === 'employment related'
+    && ie({ info: 'education related' }) === 'education related' && ie({ infos: [] }) === '(information type)', 'information type');
+  console.assert(ie({ infos: ['personal', 'other'], infoOther: 'property related' }) === 'personal and property related' && ie({ infos: ['other'] }) === '(other information type)', 'information type: others');
+  S.chubbs = true;
+  console.assert(richItems('<a href="https://mylife.com/x">Mylife</a>, Radaris,  Spokeo').join('|') === '<a href="https://mylife.com/x">Mylife</a>|Radaris|Spokeo', 'linked sites list');
+  console.assert(strip(pse({ type: 'pse', sites: 'Mylife, <a href="https://radaris.com/1">Radaris</a>', infos: ['personal'], ids: 'name' })).startsWith('Public search engine results found on Mylife and Radaris'), 'pse with linked site');
+  const bk = o => strip(bookingText(o));
+  console.assert(bk({ aCounty: 'Hillsborough County, Florida', aDate: '11/05/2002', aCharge: 'DUI' }) === 'The subject was booked in Hillsborough County, Florida on 11/05/2002 for DUI. '
+    && bk({ aCounty: 'Hillsborough County, Florida', aCharge: 'DUI' }) === 'The subject was booked in Hillsborough County, Florida for DUI. '
+    && bk({ aCounty: 'Hillsborough County, Florida', aDate: '11/05/2002' }) === 'The subject was booked in Hillsborough County, Florida on 11/05/2002. '
+    && bk({ aCounty: 'Hillsborough County, Florida.' }) === 'The subject was booked in Hillsborough County, Florida. '
+    && bk({}) === '' && bk({ aCharge: 'DUI' }) === 'The subject was booked in (county, state) for DUI. ', 'booking sentence');
+  S.pron = 'she';
+  const ab = o => strip(aboutText(o));
+  console.assert(ab({ platform: 'Classmates', eduSchool: 'Lincoln High School', eduYear: '2005' }) === 'She studied at Lincoln High School and is part of the class of 2005. '
+    && ab({ platform: 'classmates.com', eduSchool: 'Lincoln High School' }) === 'She studied at Lincoln High School. ', 'classmates');
+  console.assert(ab({ platform: 'ZoomInfo', cFrom: 1, dFrom: 'Miami', cWork: 1, dWork: 'nurse', dEmployer: 'Mercy' }) === 'She works as a nurse at Mercy. ', 'zoominfo: work only');
+  console.assert(ab({ platform: 'Snapchat', locListed: 'Miami, Florida' }) === "The subject's listed location is Miami, Florida. " && ab({ platform: 'Snapchat' }) === '', 'added site location');
+  S.hasRel = true; S.relHasRH = false;
+  S.rels = [{ name: 'Mary Jane', url: '', kind: 'associate' }];
+  console.assert(relatives().includes('relatives were also performed and an associate was identified: Mary Jane.'), 'one associate');
+  S.rels = [{ name: 'Mary Jane', url: '', kind: 'associate' }, { name: 'Jane Mary', url: '', kind: 'associate' }];
+  console.assert(relatives().includes('relatives were also performed and 2 associates were identified'), 'two associates');
+  S.rels = [{ name: 'Mary Jane', url: '' }, { name: 'Louie Jane', url: '', kind: 'associate' }];
+  console.assert(relatives().includes("subject's relatives and associates were also performed and 2 were identified: Mary Jane and Louie Jane."), 'mixed');
+  S.custom = [['Snapchat', 'snapchat.com']];
+  S.entries = [{ platform: 'Instagram', type: 'business', seq: 1 }, { platform: 'Facebook', type: 'business', possible: true, seq: 2 }, { platform: 'Facebook', type: 'account', seq: 3 },
+    { platform: 'Google', type: 'business', site: 'Shop', seq: 4 }, { platform: 'Facebook', type: 'business', seq: 5 }, { platform: 'Snapchat', type: 'account', seq: 6 },
+    { platform: 'Google', type: 'pse', seq: 7 }, { platform: 'Facebook', type: 'business', seq: 8 }];
+  sortEntries();
+  console.assert(S.entries.map(e => (e.possible ? 'P-' : '') + e.platform + ':' + e.type[0]).join() === 'Facebook:a,Google:p,Snapchat:a,Facebook:b,Facebook:b,Instagram:b,Google:b,P-Facebook:b', 'business order');
+  const hs = highlights().map(strip).join(' | ');
+  console.assert(hs.includes('A 2nd business page on Facebook') && hs.includes('A possible business page on Facebook was found by') && hs.includes('A business website on Shop'), 'business sentences');
+  console.assert(cleanRich('<div>Mylife</div><div><a href="https://radaris.com/1">Radaris</a></div>', true, ', ').replace(/(\s*,\s*)+/g, ', ').replace(/^, |, $/g, '') === 'Mylife, <a href="https://radaris.com/1">Radaris</a>', 'pasted lines become commas');
+  console.assert(domainFor('Cash App') === 'cash.app' && domainFor('Classmates.com') === 'classmates.com' && domainFor('OK.ru') === 'ok.ru', 'network domains');
+  console.assert(capFirst(' vimeo') === 'Vimeo' && capFirst('OK.ru') === 'OK.ru' && capFirst('eHarmony') === 'eHarmony' && capFirst('iheartradio') === 'Iheartradio', 'site name capitals');
+  S.entries = [{ platform: 'Classmates.com', type: 'account', ids: 'name' }, { platform: 'OK.ru', type: 'account', ids: 'name' }];
+  console.assert(strip(highlights()[2]).startsWith('A Classmates account') && strip(highlights()[3]).startsWith('An OK.ru account'), '.com dropped in the report only');
+  console.assert(domainFor('Cash App') === 'cash.app' && domainFor('abc') === 'abc.net.au' && domainFor('Snapchat') === 'snapchat.com' && badge('Vine', 'vine.com', 'Vine').includes('class="letter"'), 'logo domains');
+  console.assert(describe(3, 0) === '3 empty' && describe(1, 2) === "1 empty, 2 URLs won't link" && describe(0, 1) === "1 URL won't link", 'status wording');
+  S = keep;
+})();
+
+S.custom.forEach(c => { const n = capFirst(c[0]); if (n !== c[0]) { S.entries.forEach(e => { if (e.platform === c[0]) e.platform = n; }); c[0] = n; } });
+S.rels.forEach(r => { r.url = normUrl(r.url); if (S.relKind === 'associates') r.kind = 'associate'; });  // older saves may hold bare domains
+delete S.relKind;
+S.entries.forEach((e, i) => { e.seq ??= i + 1; if (e.sites && !/</.test(e.sites)) e.sites = esc(lines(e.sites).join(', ')); if (recordNoun(e.platform) && e.type !== 'record') { e.type = 'record'; e.possible = false; }
+  if (!recordNoun(e.platform) && e.type === 'record') e.type = 'account'; });
+sortEntries(); pruneSites();
+syncTop(); renderAll();
+</script>
+</body>
+</html>

@@ -60,6 +60,12 @@
           href: 'search-string-generator/',
           icon: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M7.5 9h6M7.5 12h4"/>',
         },
+        {
+          name: 'AP / ADI Summary Builder',
+          about: 'Fill in the subject, sites and findings step by step, and get a summary report ready to copy.',
+          href: 'ap-adi-summary-builder/',
+          icon: '<path d="M7 3h7l5 5v13H7zM14 3v5h5M10 12h6M10 16h6"/>',
+        },
       ];
       const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       document.getElementById('tools').innerHTML = tools.map((t, i) => `
