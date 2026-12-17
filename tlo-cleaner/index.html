@@ -360,6 +360,7 @@ dialog input:focus-visible, dialog select:focus-visible, dialog textarea:focus-v
   .toolbar { flex-wrap: wrap; gap: 6px; }
 }
 @media (max-width: 715px) {
+  .home-link { padding-inline: 10px; } .home-link .home-label { display: none; }
   :root { --masthead-height: 56px; }
   .masthead { padding-inline: 14px; }
   .brand { font-size: clamp(15px, 4.4vw, 17px); }
@@ -388,6 +389,7 @@ dialog input:focus-visible, dialog select:focus-visible, dialog textarea:focus-v
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-5h4v5"/></symbol>
     <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6v15M3 5.5c3-1.5 6-1.5 9 0 3-1.5 6-1.5 9 0v14c-3-1.5-6-1.5-9 0-3-1.5-6-1.5-9 0z"/></symbol>
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M8 13h8m-8 4h6"/></symbol>
     <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 18V6a2 2 0 0 1 2-2h4l2 3h7a2 2 0 0 1 2 2v1M3 18l3-8h15a1 1 0 0 1 1 1.4l-2.6 7a2 2 0 0 1-1.9 1.6H5a2 2 0 0 1-2-2z"/></symbol>
@@ -435,8 +437,11 @@ dialog input:focus-visible, dialog select:focus-visible, dialog textarea:focus-v
       <div class="identity-text"><div class="brand">TLO - CLEANER</div><div class="subtitle">Comprehensive Report Cleaner</div></div>
     </div>
     <div class="file-info"><span class="file-icon"><svg aria-hidden="true"><use href="#i-file"/></svg></span><span id="file-name">No PDF open</span></div>
+    <div style="display:flex;align-items:center;gap:8px">
+    <a class="button secondary home-link" href="../" aria-label="Home" title="Back to WorkWebTools home" style="text-decoration:none"><svg aria-hidden="true"><use href="#i-home"/></svg><span class="home-label">Home</span></a>
     <button type="button" class="button primary" id="open"><svg><use href="#i-open"/></svg>Open PDF</button>
     <input type="file" id="file" accept=".pdf,application/pdf" hidden>
+    </div>
   </header>
 
   <main class="workspace">
