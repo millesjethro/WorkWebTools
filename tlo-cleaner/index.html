@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob: 'wasm-unsafe-eval' https://accounts.google.com/gsi/client; style-src 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; worker-src blob:; font-src blob: data:; img-src blob: data:; connect-src blob: data: https://www.googleapis.com https://*.googleusercontent.com https://accounts.google.com/gsi/; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob: 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src blob:; font-src blob: data:; img-src blob: data:; connect-src blob: data:; base-uri 'none'; form-action 'none'">
   <title>TLO - CLEANER</title>
   <style>@font-face {
   font-family: Inter;
@@ -142,12 +142,6 @@ button.contents-entry:hover { background: var(--sunken); color: var(--ink); }
 .reader-message { position: sticky; top: 24px; margin: 24px auto; max-width: min(380px, calc(100% - 30px)); padding: 18px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); text-align: center; color: var(--muted); box-shadow: 0 1px 2px #1018280d; }
 .drop-label { position: absolute; display: none; inset: 12px; border: 2px dashed var(--accent); border-radius: 12px; place-items: center; background: #e6f4efee; pointer-events: none; color: var(--accent); font: 700 18px Inter, system-ui, sans-serif; z-index: 2; }
 .dragging .drop-label { display: grid; }
-.link-bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--surface); }
-.link-bar input { flex: 1; min-width: 0; min-height: 36px; padding: 6px 11px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--surface); color: var(--ink); }
-.link-bar input:focus-visible { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
-.link-bar .button { flex: none; }
-#drive-signin[data-signed-in] { color: var(--accent); }
-#drive-key { width: 100%; margin-top: 6px; padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: 8px; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
 
 /* PDF.js aligns transparent, selectable text with the canvas. */
 .textLayer { position: absolute; inset: 0; overflow: clip; line-height: 1; text-align: initial; transform-origin: 0 0; text-size-adjust: none; forced-color-adjust: none; caret-color: CanvasText; --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
@@ -487,12 +481,6 @@ dialog input:focus-visible, dialog select:focus-visible, dialog textarea:focus-v
           <div class="drop-label" aria-hidden="true">Drop to open PDF</div>
         </div>
       </div>
-      <form class="link-bar" id="drive-form">
-        <label for="drive-link" class="sr-only">Google Drive link</label>
-        <input id="drive-link" type="url" placeholder="Paste a Google Drive link to a PDF" autocomplete="off" spellcheck="false">
-        <button type="submit" class="button secondary" id="drive-load"><svg aria-hidden="true"><use href="#i-open"/></svg>Load</button>
-        <button type="button" class="button subtle" id="drive-signin" title="Sign in with Google to open private Drive files">Sign in with Google</button>
-      </form>
     </section>
 
     <aside class="notes" aria-labelledby="notes-title">
@@ -564,10 +552,6 @@ dialog input:focus-visible, dialog select:focus-visible, dialog textarea:focus-v
           <th scope="row">All files <small>Rules.zip</small></th>
           <td><button type="button" class="button secondary" data-export="all">Export All</button></td>
           <td colspan="2"><button type="button" class="button secondary" data-import="all">Import All</button></td>
-        </tr>
-        <tr>
-          <th scope="row" colspan="4"><label for="drive-key">Google API key</label> <small>Optional. Lets public Drive links load without signing in. Saved in this browser only.</small>
-            <input type="password" id="drive-key" autocomplete="off" spellcheck="false" placeholder="AIza…"></th>
         </tr>
         <tr class="danger-row">
           <th scope="row">Clear all rules <small>Every rule list, locked rules included, and this tab's notes</small></th>
@@ -3524,151 +3508,6 @@ ui.file.addEventListener('change', () => {
   openFile(ui.file.files[0]);
   ui.file.value = '';
 });
-
-// ---------- Google Drive links ----------
-// Sign in with Google opens private and shared files. An API key (Options) also opens public links without signing in.
-const DRIVE_CLIENT_ID = '346313879864-sko7681r7j9u4fv3omssi6k7cmtuej9r.apps.googleusercontent.com';
-const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
-const DRIVE_API_KEY = '';
-const driveKeyInput = byId('drive-key');
-const driveKeyStore = 'cleaner.driveApiKey';
-try { driveKeyInput.value = localStorage.getItem(driveKeyStore) || ''; } catch {}
-driveKeyInput.addEventListener('change', () => {
-  try { localStorage.setItem(driveKeyStore, driveKeyInput.value.trim()); } catch {}
-});
-const driveApiKey = () => driveKeyInput.value.trim() || DRIVE_API_KEY;
-
-const driveForm = byId('drive-form');
-const driveLink = byId('drive-link');
-const driveLoad = byId('drive-load');
-const driveSignin = byId('drive-signin');
-let driveToken = null; // { value, expires }
-let driveTokenClient = null;
-let driveAfterSignin = null;
-const driveTokenValid = () => driveToken && Date.now() < driveToken.expires;
-
-function showDriveSignin() {
-  const signed = driveTokenValid();
-  driveSignin.textContent = signed ? 'Sign out' : 'Sign in with Google';
-  driveSignin.toggleAttribute('data-signed-in', signed);
-  driveSignin.title = signed ? 'Signed in to Google Drive. Click to sign out.' : 'Sign in with Google to open private Drive files';
-}
-
-// Google's sign-in library loads in the background; it only works on the hosted (https) page.
-if (location.protocol === 'https:') {
-  const gsi = document.createElement('script');
-  gsi.src = 'https://accounts.google.com/gsi/client';
-  gsi.async = true;
-  gsi.onload = () => {
-    driveTokenClient = google.accounts.oauth2.initTokenClient({
-      client_id: DRIVE_CLIENT_ID,
-      scope: DRIVE_SCOPE,
-      callback: (response) => {
-        const next = driveAfterSignin;
-        driveAfterSignin = null;
-        if (response.error || !response.access_token) {
-          driveFail('Google sign-in did not finish. Try again.');
-          return;
-        }
-        driveToken = { value: response.access_token, expires: Date.now() + (Number(response.expires_in) - 60) * 1000 };
-        showDriveSignin();
-        setStatus('Signed in to Google Drive.');
-        next?.();
-      },
-      error_callback: () => { driveAfterSignin = null; driveFail('Google sign-in was closed or blocked. Allow pop-ups for this site and try again.'); },
-    });
-  };
-  gsi.onerror = () => driveFail('Could not load Google sign-in. Check your connection.');
-  document.head.append(gsi);
-}
-
-function driveSignIn(then) {
-  if (!driveTokenClient) {
-    driveFail(location.protocol === 'https:'
-      ? 'Google sign-in is still loading. Try again in a moment.'
-      : 'Google sign-in only works on the hosted page (https), not a file opened from your computer.');
-    return false;
-  }
-  driveAfterSignin = then || null;
-  driveTokenClient.requestAccessToken({ prompt: driveToken ? '' : 'select_account' });
-  return true;
-}
-
-driveSignin.addEventListener('click', () => {
-  if (driveTokenValid()) {
-    try { google.accounts.oauth2.revoke(driveToken.value, () => {}); } catch {}
-    driveToken = null;
-    showDriveSignin();
-    setStatus('Signed out of Google Drive.');
-  } else driveSignIn();
-});
-
-function driveFileId(link) {
-  const text = link.trim();
-  if (/^[\w-]{20,}$/.test(text)) return text;
-  let url;
-  try { url = new URL(text); } catch { return null; }
-  if (!/(^|\.)google\.com$/.test(url.hostname)) return null;
-  const path = url.pathname.match(/\/(?:file\/(?:u\/\d+\/)?d|document\/d)\/([\w-]{10,})/);
-  return path ? path[1] : url.searchParams.get('id');
-}
-
-async function driveError(response, signedIn) {
-  let reason = '';
-  try { reason = (await response.json())?.error?.message || ''; } catch {}
-  if (response.status === 401) return 'Your Google sign-in expired. Click "Sign in with Google" and load again.';
-  if (response.status === 404) return signedIn
-    ? 'Drive file not found, or your Google account cannot open it.'
-    : 'Drive file not found. If it is private, click "Sign in with Google" first.';
-  if (response.status === 403 && /key/i.test(reason)) return 'The Google API key was refused. Check it under Options, or sign in with Google instead.';
-  if (response.status === 403) return signedIn
-    ? 'Google Drive refused access. Ask the owner to share it with your account.'
-    : 'Google Drive refused access. Sign in with Google to open private files.';
-  return `Google Drive error ${response.status}${reason ? `: ${reason}` : ''}`;
-}
-
-function driveFail(message) {
-  setStatus(message, true);
-  if (!current) setReaderMessage(message);
-}
-
-async function loadDriveLink(id) {
-  const signedIn = driveTokenValid();
-  const key = driveApiKey();
-  const base = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?supportsAllDrives=true${signedIn ? '' : `&key=${encodeURIComponent(key)}`}`;
-  const init = signedIn ? { headers: { Authorization: `Bearer ${driveToken.value}` } } : {};
-  driveLoad.disabled = true;
-  setStatus('Loading from Google Drive…');
-  if (!current) setReaderMessage('Loading from Google Drive…');
-  try {
-    const meta = await fetch(`${base}&fields=name,mimeType`, init);
-    if (meta.status === 401) { driveToken = null; showDriveSignin(); }
-    if (!meta.ok) return driveFail(await driveError(meta, signedIn));
-    const { name, mimeType } = await meta.json();
-    if (mimeType !== 'application/pdf') return driveFail(`That Drive file is not a PDF (${mimeType}).`);
-    const media = await fetch(`${base}&alt=media`, init);
-    if (!media.ok) return driveFail(await driveError(media, signedIn));
-    const bytes = new Uint8Array(await media.arrayBuffer());
-    setStatus();
-    await openPdf(name || 'Drive file.pdf', async () => bytes);
-    driveLink.value = '';
-  } catch (error) {
-    console.warn(error);
-    driveFail('Could not reach Google Drive. Check your connection and try again.');
-  } finally {
-    driveLoad.disabled = false;
-  }
-}
-
-driveForm.addEventListener('submit', (event) => {
-  event.preventDefault();
-  const id = driveFileId(driveLink.value);
-  if (!id) return driveFail('Paste a Google Drive file link, like https://drive.google.com/file/d/…/view');
-  if (driveTokenValid() || driveApiKey()) return void loadDriveLink(id);
-  // Not signed in and no API key: sign in first, then load.
-  driveSignIn(() => loadDriveLink(id));
-});
-showDriveSignin();
 ui.prev.addEventListener('click', () => goToPage(pageNumber - 1));
 ui.next.addEventListener('click', () => goToPage(pageNumber + 1));
 ui.pageNumber.addEventListener('change', () => goToPage(Number(ui.pageNumber.value)));
