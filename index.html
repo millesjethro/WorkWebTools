@@ -59,6 +59,12 @@
           href: 'tlo-cleaner/',
           icon: '<path d="M12 6v15M3 5.5c3-1.5 6-1.5 9 0 3-1.5 6-1.5 9 0v14c-3-1.5-6-1.5-9 0-3-1.5-6-1.5-9 0z"/>',
         },
+        {
+          name: 'Search String Generator',
+          about: 'Turn what you know about a subject into ready-to-open searches on 13 platforms.',
+          href: 'search-string-generator/',
+          icon: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M7.5 9h6M7.5 12h4"/>',
+        },
       ];
       const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       document.getElementById('tools').innerHTML = tools.map((t) => `
