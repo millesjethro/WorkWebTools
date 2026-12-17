@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Work Web Tools</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: light-dark(#f3f4f6, #0f1412);
+      --card: light-dark(#ffffff, #171d1b);
+      --ink: light-dark(#12161c, #e9eeec);
+      --muted: light-dark(#667085, #98a39f);
+      --line: light-dark(#e4e7ec, #26302d);
+      --accent: #0b7a5e;
+      --accent-soft: light-dark(#e6f4ef, #12302a);
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-size: 16px; line-height: 1.5; }
+    header { background: var(--accent); color: #fff; padding: 48px 24px 56px; }
+    .wrap { max-width: 1040px; margin: 0 auto; }
+    .mark { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; background: #ffffff22; margin-bottom: 18px; }
+    svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+    h1 { margin: 0; font-size: clamp(32px, 5vw, 48px); line-height: 1.05; letter-spacing: -.02em; }
+    header p { margin: 10px 0 0; color: #d7efe7; max-width: 52ch; }
+    main { padding: 32px 24px 48px; margin-top: -28px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+    .tool { display: flex; flex-direction: column; gap: 10px; padding: 22px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; color: inherit; text-decoration: none; transition: border-color .12s, transform .12s; }
+    .tool:hover, .tool:focus-visible { border-color: var(--accent); transform: translateY(-2px); outline: none; }
+    .icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
+    .tool h2 { margin: 4px 0 0; font-size: 18px; }
+    .tool p { margin: 0; color: var(--muted); font-size: 14px; }
+    .open { margin-top: auto; padding-top: 6px; color: var(--accent); font-weight: 600; font-size: 14px; }
+    .soon { border-style: dashed; background: transparent; justify-content: center; align-items: center; text-align: center; color: var(--muted); min-height: 170px; }
+    footer { color: var(--muted); font-size: 13px; padding: 0 24px 32px; }
+    @media (prefers-reduced-motion: reduce) { .tool { transition: none; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="mark"><svg viewBox="0 0 24 24"><path d="M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v5H4zM13 14h7v5h-7z"/></svg></div>
+      <h1>Work Web Tools</h1>
+      <p>Browser tools for everyday report work. Files you open stay on your computer.</p>
+    </div>
+  </header>
+  <main>
+    <div class="wrap grid" id="tools"></div>
+  </main>
+  <footer><div class="wrap">Made by Milles Jethro Del Rosario</div></footer>
+  <script>
+    {
+      // To add a tool: put it in its own folder (e.g. my-tool/index.html) and add an entry here.
+      const tools = [
+        {
+          name: 'TLO - CLEANER',
+          about: 'Open a Comprehensive Report PDF from your computer or a Google Drive link, then clean and copy its sections into notes.',
+          href: 'tlo-cleaner/',
+          icon: '<path d="M12 6v15M3 5.5c3-1.5 6-1.5 9 0 3-1.5 6-1.5 9 0v14c-3-1.5-6-1.5-9 0-3-1.5-6-1.5-9 0z"/>',
+        },
+      ];
+      const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      document.getElementById('tools').innerHTML = tools.map((t) => `
+        <a class="tool" href="${esc(t.href)}">
+          <span class="icon"><svg viewBox="0 0 24 24">${t.icon}</svg></span>
+          <h2>${esc(t.name)}</h2>
+          <p>${esc(t.about)}</p>
+          <span class="open">Open tool →</span>
+        </a>`).join('') + '<div class="tool soon">More tools coming soon</div>';
+    }
+  </script>
+</body>
+</html>
