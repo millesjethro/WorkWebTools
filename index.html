@@ -4,51 +4,46 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Work Web Tools</title>
+  <link rel="stylesheet" href="assets/theme.css">
   <style>
-    :root {
-      color-scheme: light dark;
-      --bg: light-dark(#f3f4f6, #0f1412);
-      --card: light-dark(#ffffff, #171d1b);
-      --ink: light-dark(#12161c, #e9eeec);
-      --muted: light-dark(#667085, #98a39f);
-      --line: light-dark(#e4e7ec, #26302d);
-      --accent: #0b7a5e;
-      --accent-soft: light-dark(#e6f4ef, #12302a);
-      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--ink); font-size: 16px; line-height: 1.5; }
-    header { background: var(--accent); color: #fff; padding: 48px 24px 56px; }
-    .wrap { max-width: 1040px; margin: 0 auto; }
-    .mark { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; background: #ffffff22; margin-bottom: 18px; }
-    svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-    h1 { margin: 0; font-size: clamp(32px, 5vw, 48px); line-height: 1.05; letter-spacing: -.02em; }
-    header p { margin: 10px 0 0; color: #d7efe7; max-width: 52ch; }
-    main { padding: 32px 24px 48px; margin-top: -28px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; }
-    .tool { display: flex; flex-direction: column; gap: 10px; padding: 22px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; color: inherit; text-decoration: none; transition: border-color .12s, transform .12s; }
-    .tool:hover, .tool:focus-visible { border-color: var(--accent); transform: translateY(-2px); outline: none; }
-    .icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
-    .tool h2 { margin: 4px 0 0; font-size: 18px; }
-    .tool p { margin: 0; color: var(--muted); font-size: 14px; }
-    .open { margin-top: auto; padding-top: 6px; color: var(--accent); font-weight: 600; font-size: 14px; }
-    .soon { border-style: dashed; background: transparent; justify-content: center; align-items: center; text-align: center; color: var(--muted); min-height: 170px; }
-    footer { color: var(--muted); font-size: 13px; padding: 0 24px 32px; }
+    body { margin: 0; background: var(--t-canvas); color: var(--t-ink); font: 15px/1.45 var(--t-font); }
+    :focus-visible { outline: 3px solid var(--t-focus); outline-offset: 2px; }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+    svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+    .topbar { display: flex; align-items: center; gap: 12px; padding: 22px 0 18px; border-bottom: 1px solid var(--t-rule); }
+    .tag { border: 1px solid var(--t-ink); border-radius: 6px; padding: 2px 8px; font-size: 13px; font-weight: 600; }
+    .topbar strong { flex: 1; font-size: 15px; }
+    .topbar span { color: var(--t-ink-2); font-size: 13.5px; }
+    header { padding: 44px 0 30px; }
+    h1 { margin: 0; font-size: clamp(36px, 6vw, 60px); line-height: .95; font-weight: 900; letter-spacing: -0.03em; text-transform: uppercase; }
+    header p { margin: 14px 0 0; color: var(--t-ink-2); max-width: 52ch; font-size: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; padding-bottom: 48px; }
+    .tool { display: flex; flex-direction: column; gap: 10px; padding: 24px; background: var(--t-surface); border: 1px solid var(--t-line); border-radius: var(--t-r-card); color: inherit; text-decoration: none; transition: border-color .12s, box-shadow .12s; }
+    .tool:hover { border-color: #000; box-shadow: inset 0 0 0 1px #000; }
+    .tool-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .num { font-size: 40px; line-height: .8; font-weight: 900; color: transparent; -webkit-text-stroke: 1.5px #000; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+    .tool:hover .num { color: var(--t-hi); }
+    .icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--t-line); background: var(--t-surface); }
+    .tool h2 { margin: 12px 0 0; font-size: 22px; line-height: 1.05; font-weight: 900; letter-spacing: -0.02em; text-transform: uppercase; }
+    .tool p { margin: 0; color: var(--t-ink-2); font-size: 14px; }
+    .open { margin-top: auto; align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 16px; border-radius: 999px; background: #000; color: #fff; font-weight: 600; font-size: 14px; }
+    .tool:hover .open { background: #2B2B2B; }
+    .soon { border-style: dashed; background: transparent; justify-content: center; align-items: center; text-align: center; color: var(--t-ink-2); min-height: 200px; font-weight: 600; }
+    footer { border-top: 1px solid var(--t-rule); color: var(--t-ink-2); font-size: 13px; padding: 18px 0 32px; }
     @media (prefers-reduced-motion: reduce) { .tool { transition: none; } }
   </style>
 </head>
 <body>
-  <header>
-    <div class="wrap">
-      <div class="mark"><svg viewBox="0 0 24 24"><path d="M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v5H4zM13 14h7v5h-7z"/></svg></div>
+  <div class="wrap">
+    <div class="topbar"><span class="tag">WWT</span><strong>Home</strong></div>
+    <header>
       <h1>Work Web Tools</h1>
       <p>Browser tools for everyday report work. Files you open stay on your computer.</p>
-    </div>
-  </header>
-  <main>
-    <div class="wrap grid" id="tools"></div>
-  </main>
-  <footer><div class="wrap">Made by Milles Jethro Del Rosario</div></footer>
+    </header>
+    <main class="grid" id="tools"></main>
+    <footer>Made by Milles Jethro Del Rosario</footer>
+  </div>
   <script>
     {
       // To add a tool: put it in its own folder (e.g. my-tool/index.html) and add an entry here.
@@ -67,12 +62,12 @@
         },
       ];
       const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-      document.getElementById('tools').innerHTML = tools.map((t) => `
+      document.getElementById('tools').innerHTML = tools.map((t, i) => `
         <a class="tool" href="${esc(t.href)}">
-          <span class="icon"><svg viewBox="0 0 24 24">${t.icon}</svg></span>
+          <span class="tool-head"><span class="num">${String(i + 1).padStart(2, '0')}</span><span class="icon"><svg viewBox="0 0 24 24">${t.icon}</svg></span></span>
           <h2>${esc(t.name)}</h2>
           <p>${esc(t.about)}</p>
-          <span class="open">Open tool →</span>
+          <span class="open">Open tool <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
         </a>`).join('') + '<div class="tool soon">More tools coming soon</div>';
     }
   </script>

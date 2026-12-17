@@ -5,9 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Search String Generator</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none'%3E%3Crect width='48' height='48' rx='11' fill='%2318202B'/%3E%3Ccircle cx='20.5' cy='20.5' r='10.5' stroke='%23FFFFFF' stroke-width='3'/%3E%3Cpath d='M15 17.5h11M15 22.5h7' stroke='%23FFFFFF' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M28.2 28.2l6.3 6.3' stroke='%23FF4A5C' stroke-width='3.8' stroke-linecap='round'/%3E%3Cpath d='M34.5 34.5c1.8 1.8 4.6 2.1 5.4-.2.8-2.3-1.6-3.6-.9-5.8.5-1.6 2.2-2.4 3.4-2.1' stroke='%23FF4A5C' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com/">
-<link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/theme.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
     :root {
@@ -512,6 +510,70 @@
         font-size: 13px;
         text-align: center;
     }
+</style>
+<style id="wwt-theme">
+/* WorkWebTools theme overrides (look only; behaviour untouched) */
+:root {
+    --ink: #000; --ink-soft: #4A4A47; --muted: #75756F; --paper: var(--t-canvas); --surface: #fff; --well: #fff;
+    --rule: var(--t-rule); --rule-soft: var(--t-line-soft); --thread: var(--t-gap); --link: var(--t-focus); --link-tint: rgba(35, 87, 217, .16);
+    --sans: var(--t-font); --radius: var(--t-r-field);
+}
+:focus-visible { outline: 3px solid var(--t-focus); outline-offset: 2px; }
+
+/* top bar */
+.top-bar { background: var(--t-canvas); border-bottom-color: var(--t-rule); }
+.brand svg rect { fill: #000; }
+.brand-text h1 { font-weight: 900; text-transform: uppercase; font-size: 20px; }
+.top-nav a { color: #000; border: 1px solid #000; border-radius: 999px; padding: 6px 14px; background: var(--t-surface); }
+.top-nav a:hover { background: var(--t-hover); text-decoration: none; }
+.top-nav { gap: 8px; align-items: center; }
+
+/* subject form: canvas column with white fields */
+.sidebar { background: var(--t-canvas); border-right-color: var(--t-rule); }
+.sidebar-actions { background: var(--t-canvas); border-top-color: var(--t-rule); }
+.field-section { border-bottom-color: var(--t-rule); }
+.field-section h3 { font-size: 18px; font-weight: 900; text-transform: uppercase; letter-spacing: -0.02em; }
+.field > label, .field-label { color: #000; font-size: 13.5px; }
+.sidebar input[type="text"], .sidebar input[type="tel"], .sidebar input[type="number"] { border-color: var(--t-line); min-height: 44px; padding: 10px 12px; }
+.sidebar input[type="text"]:hover, .sidebar input[type="tel"]:hover, .sidebar input[type="number"]:hover { border-color: #9E9E99; }
+.sidebar input[type="text"]:focus, .sidebar input[type="tel"]:focus, .sidebar input[type="number"]:focus { border-color: #000; }
+.alias-row, .variant-list, .lastname-count { border-color: var(--t-line); background: var(--t-surface); }
+.alias-row { border-radius: 16px; }
+.lastname-count { border-left: 3px solid #000; }
+.icon-btn { border-radius: 50%; width: 44px; border-color: var(--t-line); color: var(--t-ink-2); }
+.icon-btn:hover { background: var(--t-surface); }
+
+/* segmented: selected = black pill */
+.segmented { border-radius: 999px; background: var(--t-surface); border-color: var(--t-line); }
+.segmented span { border-radius: 999px; padding: 7px 16px; }
+.segmented input:checked + span { background: #000; color: #fff; box-shadow: none; }
+
+/* pill buttons */
+.btn, .export-btn { border-radius: 999px; min-height: 40px; font-weight: 600; }
+.btn:hover { background: var(--t-hover); }
+.btn.primary { background: #000; }
+.btn.primary:hover { background: #2B2B2B; }
+
+/* results */
+.main { background: var(--t-desk); min-height: 100%; }
+.shell { background: var(--t-desk); }
+.main-head h2 { font-size: 26px; font-weight: 900; text-transform: uppercase; letter-spacing: -0.02em; }
+.action-bar { background: var(--t-desk); border-bottom-color: #C2C2BC; }
+.cluster-buttons button { border-color: var(--t-line); }
+.filter-row input { border-color: var(--t-line); min-height: 44px; }
+.filter-row input:focus { border-color: #000; }
+.empty-state { border-color: var(--t-line); border-radius: var(--t-r-card); background: rgba(255,255,255,.6); }
+.result-group { border-bottom-color: #C2C2BC; }
+.result-group .rows { border-color: var(--t-line); border-radius: var(--t-r-card); }
+.result-group summary { font-weight: 900; text-transform: uppercase; letter-spacing: -0.01em; }
+.result-group summary .count { border-color: #000; color: #000; font-weight: 700; }
+.row { padding-left: 20px; }
+.row:hover { background: var(--t-hover); }
+.row button.copy-mini { border-radius: 999px; }
+.row button.copy-mini:hover { background: #000; border-color: #000; }
+#copyToast { background: #000; border-radius: 999px; }
+#lockedBanner { background: var(--t-hi); color: #000; border-bottom-color: #000; }
+footer { border-top-color: var(--t-rule); background: var(--t-canvas); }
 </style>
 </head>
 <body>
