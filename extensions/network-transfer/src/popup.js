@@ -54,9 +54,20 @@ function render(data) {
     if (filled.length === cols.length) status = '<span class="done">Complete</span>';
     else status = `<span class="part">${filled.length} column${filled.length === 1 ? '' : 's'}</span><small>${esc(filled.join(', '))}` +
       (r.summaryOpened ? '' : ` · <a href="${esc(r.url)}" target="_blank">open page</a>`) + '</small>';
-    html += `<tr title="${esc(r.matchStatus)}"><td>${dot}${esc(r.network)}<small>${esc(r.matchStatus)}</small></td><td>${status}</td></tr>`;
+    html += `<tr title="${esc(r.matchStatus)}"><td>${dot}${esc(r.network)}${profileLink(r.profileUrl)}<small>${esc(r.matchStatus)}</small></td><td>${status}</td></tr>`;
   }
   listEl.innerHTML = html + '</table></div>';
+}
+
+// A small person-in-a-circle icon beside the network name that opens its Profile URL.
+const PERSON_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">' +
+  '<circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" stroke-width="1.8"/>' +
+  '<circle cx="12" cy="9.5" r="3.3" fill="currentColor"/>' +
+  '<path d="M5.6 18.6c1.3-2.6 3.7-4 6.4-4s5.1 1.4 6.4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+function profileLink(url) {
+  url = String(url || '').trim();
+  if (!/^https?:\/\//i.test(url)) return '';
+  return `<a class="profile" href="${esc(url)}" target="_blank" rel="noopener" title="Open profile: ${esc(url)}" aria-label="Open profile">${PERSON_ICON}</a>`;
 }
 
 function esc(s) {

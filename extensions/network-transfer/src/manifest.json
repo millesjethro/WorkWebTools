@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Network Transfer",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "Scans the network list on a Social Media Report Builder case page and sends it to the AP / ADI Summary Builder.",
   "permissions": [
     "storage"
