@@ -1117,7 +1117,7 @@ function fieldsFor(e) {
 // its own bullet, right under the finding's bullet with no blank line between them
 function urlLine(e, i) {
   const u = normUrl(e.url || '');
-  return `<li data-entry="${i}" data-url="1">URL: ${!u ? gap('URL', at(e, 'url')) : goodUrl(u) ? `<a href="${esc(u)}">${esc(u)}</a>` : esc(u)}</li>`;
+  return `<li data-entry="${i}" data-url="1">URL: ${!u ? gap('URL', at(e, 'url')) : esc(u)}</li>`;
 }
 function baseFields(e) {
   if (e.type === 'account') return e.possible ? FIELDS.possible : FIELDS.account;
