@@ -322,7 +322,7 @@
           <label><input type="radio" name="report" value="Analyst Plus">Analyst Plus</label>
           <label><input type="radio" name="report" value="Progressive">Progressive</label>
         </div>
-        <p class="note" id="typeNote">Sets the sheet title. The bullets follow the AP/ADI template either way.</p>
+        <p class="note" id="typeNote">Analyst Plus writes a bullet per finding. Progressive writes the 3-bullet Progressive summary and turns Chubbs off.</p>
       </div>
       <div>
         <span class="label" id="lt-gender">Subject's gender</span>
@@ -720,6 +720,7 @@ function pruneSites() {
 }
 
 function finalBullet() {
+  if (isProg()) return progFinal();
   const E = S.entries, c = f => E.filter(f).length;
   const acc = c(e => e.type === 'account' && !e.possible), poss = c(e => e.type === 'account' && e.possible);
   const pages = c(e => e.type === 'business' && !isGoogle(e) && !e.possible), sites = c(e => e.type === 'business' && isGoogle(e) && !e.possible);
@@ -748,8 +749,98 @@ function finalBullet() {
   return `In summation, ${join(items)} ${singular ? 'was' : 'were'} identified for the subject. After a thorough investigation, ${rh}`;
 }
 
+/* ---------- Progressive summary: three bullets (Progressive Summary Template, Apr 1, 2025) ----------
+   Uses "party" for the subject and "family members" for relatives. Only matched findings are counted;
+   possible matches are left out of these bullets. */
+const isProg = () => S.report === 'Progressive';
+const isGoFundMe = e => /gofundme/i.test(e.platform);
+const PROG_LEAD = 'Searches of multiple social media sites including but not limited to Facebook, Instagram, X (Twitter), YouTube, LinkedIn, TikTok, Pinterest, Strava, Foursquare, and Tumblr, in addition to an in-depth Google search was performed with a specific analysis focused on the aforementioned categories. All provided information, as well as discovered information, was utilized in the search.';
+const uniqSites = list => join([...new Set(list.map(e => esc(siteName(e.platform))))]);
+function progFacts() {
+  const E = S.entries.filter(e => !e.possible);
+  const acc = E.filter(e => e.type === 'account' && !isGoFundMe(e));
+  const pages = E.filter(e => e.type === 'business' && !isGoogle(e)), webs = E.filter(e => e.type === 'business' && isGoogle(e));
+  const pub = E.filter(e => e.type === 'public'), google = E.some(e => e.type === 'pse' || e.type === 'review');
+  const recs = {}; E.filter(e => e.type === 'record').forEach(e => { const n = recordNoun(e.platform) || e.platform; recs[n] = (recs[n] || 0) + 1; });
+  const gfm = E.filter(e => e.type === 'account' && isGoFundMe(e)).length;
+  // order: posts, photos, and videos
+  const nouns = ['post', 'photo', 'video'].filter(n => pub.some(e => (e.noun || 'photo') === n)).map(n => n + 's');
+  return { acc, pages, webs, pub, google, recs, gfm, pubText: pub.length ? `public ${join(nouns)} on ${uniqSites(pub)}` : '' };
+}
+// "business pages on Facebook, a Mugshot, a GoFundMe page, and Google search results"
+function progHave(f, withCounts) {
+  const items = [];
+  if (f.pages.length) items.push(withCounts ? (f.pages.length === 1 ? 'a business page' : `${f.pages.length} business pages`)
+    : `${f.pages.length === 1 ? 'a business page' : 'business pages'} on ${uniqSites(f.pages)}`);
+  if (f.webs.length) items.push(f.webs.length === 1 ? 'a business website' : `${withCounts ? f.webs.length + ' ' : ''}business websites`);
+  Object.entries(f.recs).forEach(([n, k]) => items.push(k === 1 ? `${art(n).toLowerCase()} ${n}` : `${k} ${n}s`));
+  if (f.gfm) items.push(f.gfm === 1 ? 'a GoFundMe page' : `${f.gfm} GoFundMe pages`);
+  if (f.google) items.push('Google search results');
+  return items;
+}
+const asWellAs = items => items.length === 2 && /business/.test(items[0]) ? `${items[0]}, as well as ${items[1]}` : join(items);
+// relevant information typed on the findings, in bold
+function progRH() {
+  const rh = S.entries.filter(e => !e.possible && hasRH(e));
+  if (!rh.length) return '';
+  return ' <b>' + rh.map(e => (e.rh || '').trim() ? `<mark data-entry="${S.entries.indexOf(e)}">${esc(sent(e.rh))}</mark>` : gap('what was found', at(e, 'rh')) + '.').join(' ') + '</b>';
+}
+function progIntro() {
+  const f = progFacts(), have = progHave(f, false), n = f.acc.length;
+  let s = PROG_LEAD + ' ';
+  if (!n) {
+    s += 'No social media accounts were found for the party at this time';
+    if (have.length) s += `; however, ${heShe()} was found to have ${asWellAs(have)}`;
+    if (f.pubText) s += `${have.length ? ' and was' : `; however, ${heShe()} was`} identified on ${f.pubText}`;
+  } else {
+    s += n === 1 ? `A social media account for the party was found on ${uniqSites(f.acc)}` : `Social media accounts for the party were found on ${uniqSites(f.acc)}`;
+    if (have.length) s += `; ${heShe()} was also found to have ${asWellAs(have)}`;
+    if (f.pubText) s += have.length ? `, and was also identified on ${f.pubText}` : `; ${heShe()} was also identified on ${f.pubText}`;
+  }
+  return s + '.' + progRH();
+}
+// "John Smith (Facebook)": the site comes from the profile link
+function relSite(url) {
+  let host = ''; try { host = new URL(url).hostname.replace(/^(www|m|mobile)\./, ''); } catch { return ''; }
+  const known = allSites().find(x => x[1] === host) || NET_ITEMS.find(x => domainFor(x.name) === host);
+  return known ? (known.name || known[0]) : host === 'x.com' || host === 'twitter.com' ? 'X' : capFirst(host.replace(/\.[a-z.]+$/, ''));
+}
+function progFamily() {
+  const rels = S.hasRel ? S.rels.filter(r => r.name.trim()) : [];
+  const n = rels.length, nAssoc = rels.filter(r => r.kind === 'associate').length;
+  if (!n) return "Searches for the party's family members were also conducted, but none were positively identified at this time.";
+  const names = rels.map(r => { const site = goodUrl(r.url) ? relSite(r.url.trim()) : '';
+    return (goodUrl(r.url) ? `<a href="${esc(r.url.trim())}">${esc(r.name.trim())}</a>` : esc(r.name.trim())) + ' ' + (site ? `(${esc(site)})` : gap('social media', 'rels')); });
+  let head;
+  if (!nAssoc) head = `Searches for the party's family members were also conducted and ${n === 1 ? '1 was' : n + ' were'} identified`;
+  else if (nAssoc === n) head = `Searches for the party's family members were also performed and ${n === 1 ? 'an associate was' : n + ' associates were'} identified`;
+  else head = `Searches for the party's family members and associates were also performed and ${n} were identified`;
+  const these = n === 1 ? 'This account was' : 'These accounts were';
+  const tail = !S.relHasRH ? `${these} thoroughly investigated and ${NO(n === 1 ? 'it' : 'them')}`
+    : `<b>${these} thoroughly investigated and ${S.relRH.trim() ? `<mark>${esc(clause(S.relRH))}.</mark>` : gap('what was found', 'relRH') + '.'}</b>`;
+  return `${head}: ${join(names)}. ${tail}`;
+}
+function progFinal() {
+  const f = progFacts(), have = progHave(f, true), n = f.acc.length;
+  const rh = !S.finalHasRH ? 'no apparent relevant information regarding the case was found at this time.'
+    : S.finalRH.trim() ? `<mark>${esc(clause(S.finalRH))}.</mark>` : gap('what was found', 'finalRH') + '.';
+  let s;
+  if (!n) {
+    s = 'In summation, the party did not appear to have any forms of personal social media';
+    if (have.length) s += `; however, ${heShe()} was found to have ${join(have)}`;
+    if (f.pubText) s += `${have.length ? ' and was' : `; however, ${heShe()} was`} identified on ${f.pubText}`;
+    s += '.';
+  } else {
+    const items = [n === 1 ? '1 personal social media account' : `${n} personal social media accounts`, ...have];
+    if (f.pubText) items.push(f.pubText);
+    s = `In summation, ${join(items)} ${items.length === 1 ? 'was' : 'were'} identified for the party.`;
+  }
+  return `${s} After a thorough investigation, ${rh}`;
+}
+
 // returns <li> strings; each finding carries data-entry so the sheet can open it
 function highlights() {
+  if (isProg()) return [`<li>${progIntro()}</li>`, `<li>${progFamily()}</li>`];
   const out = [
     '<li>Searches of multiple social media sites including (but not limited to) Facebook, X (Twitter), Instagram, YouTube, LinkedIn, Pinterest, Tumblr, Foursquare, Strava, and TikTok, in addition to an in-depth Google search, was performed on the subject. All provided information, as well as discovered information, was utilized in the search.</li>',
     `<li>${relatives()}</li>`,
@@ -819,7 +910,7 @@ function renderStatus() {
   $('undoClear').textContent = ui.removed.length ? 'Undo remove' : 'Undo';
   // per-step state: counts of what is left, and the numeral shows it
   const refs = gapRefs(), n = [0, 0, 0, 0];
-  refs.forEach(r => { n[r === 'gender' ? 0 : r === 'relRH' ? 1 : /^\d/.test(r) ? 2 : 3]++; });
+  refs.forEach(r => { n[r === 'gender' ? 0 : r === 'relRH' || r === 'rels' ? 1 : /^\d/.test(r) ? 2 : 3]++; });
   const found = [false, S.hasRel && S.relHasRH, S.entries.some(hasRH), S.finalHasRH];
   n.forEach((c, i) => {
     const urls = i === 1 ? p.urls : 0, el = $(`left${i + 1}`), left = describe(c, urls);
@@ -958,10 +1049,11 @@ function fieldsHTML(e, fs) {
 }
 
 // Chubbs format: accounts and business pages on every site but Google get a URL box, after Identified by
-const hasUrlLine = e => S.chubbs && !isGoogle(e) && (e.type === 'account' || e.type === 'business');
+const hasUrlLine = e => S.chubbs && !isProg() && !isGoogle(e) && (e.type === 'account' || e.type === 'business');
 const URL_FIELD = ['url', 'URL', 'https://www.facebook.com/john.arce.37'];
+const PROG_KEYS = new Set(['ids', 'rh', 'noun', 'plural', 'sites', 'site']);
 function fieldsFor(e) {
-  const fs = baseFields(e);
+  const fs = isProg() ? baseFields(e).filter(f => PROG_KEYS.has(f[0])) : baseFields(e);
   if (!hasUrlLine(e)) return fs;
   const at = fs.findIndex(f => f[0] === 'ids') + 1;
   return [...fs.slice(0, at), URL_FIELD, ...fs.slice(at)];
@@ -1037,6 +1129,7 @@ function syncTop() {
   const set = (name, val) => document.querySelectorAll(`input[name=${name}]`).forEach(r => r.checked = r.value === val);
   set('report', S.report); set('gender', S.pron);
   set('hasRel', S.hasRel ? '1' : ''); set('chubbs', S.chubbs ? '1' : '');
+  document.querySelectorAll('input[name=chubbs]').forEach(r => { r.disabled = isProg(); });  // Progressive has no Chubbs format
   set('relHas', S.relHasRH ? '1' : ''); set('finalHas', S.finalHasRH ? '1' : '');
   $('relRH').value = S.relRH; $('finalRH').value = S.finalRH;
   $('finalRHWrap').hidden = !S.finalHasRH;
@@ -1062,6 +1155,7 @@ function openEntry(i, focusKey) {
 }
 function goTo(ref) {
   if (ref === 'gender') { const r = document.querySelector('input[name=gender]'); r.focus(); r.scrollIntoView({ block: 'center' }); return; }
+  if (ref === 'rels') { const u = document.querySelector('#rels input[data-rk=url]'); if (u) { u.focus(); u.scrollIntoView({ block: 'center' }); } return; }
   if (ref === 'relRH' || ref === 'finalRH') { $(ref).focus(); $(ref).scrollIntoView({ block: 'center' }); return; }
   const [i, k] = ref.split(':'); openEntry(+i, k);
 }
@@ -1082,7 +1176,7 @@ $('form').addEventListener('change', ev => {
     const bad = badUrl(fixed), hint = t.parentElement.querySelector('.err');
     if (bad) t.setAttribute('aria-invalid', 'true'); else t.removeAttribute('aria-invalid');
     if (bad && !hint) t.insertAdjacentHTML('afterend', urlHint(fixed)); else if (!bad) hint?.remove();
-  } else if (t.name === 'report') S.report = t.value;
+  } else if (t.name === 'report') { S.report = t.value; if (isProg()) S.chubbs = false; syncTop(); renderCard(); }
   else if (t.name === 'gender') S.pron = t.value;
   else if (t.name === 'hasRel') { S.hasRel = !!t.value; renderRels(); }
   else if (t.name === 'chubbs') { S.chubbs = !!t.value; renderCard(); }  // Chubbs adds a URL line under each account
@@ -1658,6 +1752,13 @@ window.postMessage({ type: 'network-transfer:request' }, location.origin === 'nu
     && ac({ private: true }).includes('The account was set to private. The account was inactive.') && ac({ private: true, date: 'May 1, 2020' }).includes('set to private. The account was last active on May 1, 2020.'), 'inactive when no date; private toggle');
   S.chubbs = false;
   console.assert(!highlights().join('').includes('URL:'), 'no URL lines without chubbs');
+  { const keep2 = S; S = { ...structuredClone(BLANK), report: 'Progressive', pron: 'he', rels: [{ name: 'John Smith', url: 'https://www.facebook.com/js' }],
+      entries: [{ platform: 'Facebook', type: 'account', seq: 1 }, { platform: 'Google', type: 'pse', seq: 2 }] };
+    const pr = [...highlights(), finalBullet()].map(strip);
+    console.assert(pr.length === 3 && pr[0].endsWith('A social media account for the party was found on Facebook; he was also found to have Google search results.')
+      && pr[1] === "Searches for the party's family members were also conducted and 1 was identified: John Smith (Facebook). This account was thoroughly investigated and no apparent relevant information regarding the case was found on it at this time."
+      && pr[2] === 'In summation, 1 personal social media account and Google search results were identified for the party. After a thorough investigation, no apparent relevant information regarding the case was found at this time.', 'progressive template');
+    S = keep2; }
   console.assert(describe(3, 0) === '3 empty' && describe(1, 2) === "1 empty, 2 URLs won't link" && describe(0, 1) === "1 URL won't link", 'status wording');
   S = keep;
 })();
