@@ -183,6 +183,15 @@
   /* site suggestions in the Add a site dialog */
   /* floats over the dialog instead of pushing it taller */
   #siteDlg { overflow: visible; }
+  #ntDlg { width: min(560px, 94vw); }
+  #ntDlg textarea { width: 100%; min-height: 90px; font: 12px ui-monospace, monospace; }
+  #ntDlg select { width: 100%; }
+  #ntDlg details { margin-top: 12px; font-size: 14px; }
+  .nt-list { list-style: none; margin: 10px 0 0; padding: 0; max-height: 260px; overflow: auto; border-top: 1px solid var(--line); }
+  .nt-list li { display: flex; gap: 8px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .nt-list b { min-width: 9em; }
+  .nt-list small { color: var(--ink-2); margin-left: auto; text-align: right; }
+  .nt-list .old { opacity: .5; }
   #siteDlg .field:has(#siteSuggest) { position: relative; }
   .suggest { position: absolute; left: 0; right: 0; top: 100%; z-index: 10; list-style: none; margin: 6px 0 0; padding: 6px; max-height: 260px; overflow-y: auto;
     border: 1px solid var(--line); border-radius: var(--r-field); background: var(--surface); box-shadow: 0 12px 28px rgba(0,0,0,.18); }
@@ -293,6 +302,7 @@
     <span class="tag">AP / ADI</span>
     <strong>Summary builder</strong>
     <a class="pill ghost" href="../" title="Back to WorkWebTools home" style="text-decoration:none;color:inherit"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6"/></svg>Home</a>
+    <button class="pill ghost" id="ntBtn" title="Fill findings from a case scanned by the Network Transfer extension"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Fill from case</button>
     <button class="pill ghost" id="clearBtn" title="Clear everything and start a new report">New report</button>
   </div>
 
@@ -405,6 +415,20 @@
     <div class="field"><label for="siteDomain">Website <span class="hint" style="display:inline">for the icon</span></label>
       <input type="text" id="siteDomain" placeholder="e.g. snapchat.com"></div>
     <menu><button class="pill ghost" value="cancel" formnovalidate>Close</button><button class="pill solid" value="add">Add site and finding</button></menu>
+  </form>
+</dialog>
+
+<dialog id="ntDlg" aria-labelledby="ntDlgTitle">
+  <form method="dialog" id="ntForm">
+    <h3 id="ntDlgTitle">Fill from case</h3>
+    <p class="note" id="ntNote"></p>
+    <div class="field" id="ntCaseWrap" hidden><label for="ntCase">Case scanned by Network Transfer</label>
+      <select id="ntCase"></select></div>
+    <details id="ntPasteWrap"><summary>Or paste what Network Transfer's Copy as JSON copied</summary>
+      <div class="field"><label for="ntJson" class="sr-only">Copied JSON</label>
+        <textarea id="ntJson" placeholder='{ "caseId": "…", "networks": [ … ] }'></textarea></div></details>
+    <ul class="nt-list" id="ntList"></ul>
+    <menu><button class="pill ghost" value="cancel" formnovalidate>Close</button><button class="pill solid" value="fill" id="ntFill" disabled>Fill findings</button></menu>
   </form>
 </dialog>
 
@@ -780,7 +804,7 @@ function renderStatus() {
   $('copyAnyway').hidden = !ui.warn;
   $('copyAll').hidden = ui.warn;
   $('showGap').hidden = !ui.warn;
-  $('undoClear').hidden = !(ui.removed.length || ui.undo === 'Report cleared.');
+  $('undoClear').hidden = !(ui.removed.length || ui.undo === 'Report cleared.' || ui.undo.startsWith('Filled '));
   $('undoClear').textContent = ui.removed.length ? 'Undo remove' : 'Undo';
   // per-step state: counts of what is left, and the numeral shows it
   const refs = gapRefs(), n = [0, 0, 0, 0];
@@ -1329,6 +1353,115 @@ document.addEventListener('keydown', ev => {
   else if (ev.code === 'ArrowLeft' && S.page > 0) { ev.preventDefault(); openEntry(S.page - 1); }
   else if (ev.code === 'ArrowRight' && S.page < S.entries.length - 1) { ev.preventDefault(); openEntry(S.page + 1); }
 });
+
+/* ---------- fill from a case scanned by the Network Transfer extension ----------
+   The extension reads the case's network list (green = Match, yellow = Possible Match) and each
+   network's Profile Summary. Version 0.4+ sends its saved scans to this page; older versions can
+   still be used by pasting what their "Copy as JSON" button copied. */
+const NT_ALIAS = { 'x': 'Twitter', 'x (twitter)': 'Twitter', 'twitter (x)': 'Twitter', 'google search': 'Google', 'mugshots': 'Mugshot' };
+const nt = { scans: [], pasted: null };
+// "Facebook #2" is the 2nd Facebook in the case's list; the site name is the part before it
+function ntPlatform(raw) {
+  const name = String(raw || '').replace(/\s*#\d+\s*$/, '').replace(/\(\s*BA\s*\)/gi, '').replace(/\s+/g, ' ').trim();
+  const low = name.toLowerCase(), alias = NT_ALIAS[low];
+  if (alias) return alias;
+  const known = allSites().find(s => s[0].toLowerCase() === low) || NET_ITEMS.find(x => x.name.toLowerCase() === low);
+  return known ? (known.name || known[0]) : capFirst(name);
+}
+// one network row -> one finding (or null for a row with no site name)
+function ntEntry(n, caseId) {
+  const platform = ntPlatform(n.network || n.label || n.name);
+  if (!platform) return null;
+  const finding = String(n.finding || '').trim(), line = String(n.findingLine || finding);
+  const possible = /possible/i.test(n.matchStatus || n.status || '') || /^possible\b/i.test(finding) || n.mark === 'yellow';
+  let type;
+  if (recordNoun(platform)) type = 'record';
+  else if (platform === 'Google') type = /review/i.test(finding) ? 'review' : /business|website/i.test(finding) ? 'business' : 'pse';
+  else if (/business|page\b|website/i.test(finding)) type = 'business';
+  else if (/^public\b/i.test(finding)) type = 'public';
+  else type = 'account';
+  const e = { platform, type, possible: (type === 'account' || type === 'pse' || type === 'business') && possible,
+    hasRH: false, nt: `${caseId || ''}:${n.networkId || n.url || platform}` };
+  if (type === 'pse') e.infos = ['personal'];
+  if (type === 'public') {
+    e.noun = /video|reel/i.test(finding) && !/photo|picture|image/i.test(finding) ? 'video' : /post/i.test(finding) && !/photo|picture|image/i.test(finding) ? 'post' : 'photo';
+    e.plural = /\b(posts|photos|pictures|images|videos|reels)\b/i.test(line);
+  } else e.noun = 'photo';
+  // "Match found by first and last name and <a>photo</a>." -> "first and last name and <a>photo</a>"
+  const lead = /^\s*(possible\s+)?match\s+found\s+by\s+/i;
+  const ids = (n.identifiersHtml || esc(n.identifiers || '')).replace(lead, '').replace(/\s*\.\s*$/, '');
+  if (richText(ids)) e.ids = cleanRich(ids);
+  return e;
+}
+// accepts the extension's message, one "Copy as JSON" object, or a saved scans map
+function ntScans(data) {
+  const list = Array.isArray(data) ? data : data && Array.isArray(data.networks) ? [data] : data && typeof data === 'object' ? Object.values(data) : [];
+  return list.filter(x => x && Array.isArray(x.networks));
+}
+const ntCurrent = () => nt.pasted || nt.scans[+$('ntCase').value || 0] || null;
+function ntRender() {
+  const has = nt.scans.length > 0;
+  $('ntCaseWrap').hidden = !has;
+  $('ntCase').innerHTML = nt.scans.map((c, i) => `<option value="${i}">Case ${esc(c.caseId || '?')}${c.subject ? ' · ' + esc(c.subject) : ''} (${c.networks.length} network${c.networks.length === 1 ? '' : 's'})</option>`).join('');
+  $('ntNote').textContent = has
+    ? 'Adds a finding for each Match and Possible Match network, with its identifiers and links. Findings already here stay; a network filled before is skipped.'
+    : "Network Transfer hasn't sent any cases to this page. Open the case and its network pages with the extension on, then come back, or paste what its Copy as JSON button copied.";
+  if (!has) $('ntPasteWrap').open = true;
+  ntPreview();
+}
+function ntPreview() {
+  const scan = ntCurrent(), list = $('ntList');
+  if (!scan) { list.innerHTML = ''; $('ntFill').disabled = true; return; }
+  const have = new Set(S.entries.map(e => e.nt).filter(Boolean));
+  const rows = scan.networks.map(n => ({ n, e: ntEntry(n, scan.caseId) })).filter(r => r.e);
+  list.innerHTML = rows.map(({ n, e }) => `<li class="${have.has(e.nt) ? 'old' : ''}"><b>${esc(n.network || n.label || e.platform)}</b>` +
+    `<span>${esc(kindLabel(e))}${e.ids ? '' : ' · <i>no identifiers yet</i>'}</span>` +
+    `<small>${have.has(e.nt) ? 'already filled' : esc(n.matchStatus || n.status || '')}</small></li>`).join('') ||
+    '<li>No Match or Possible Match networks in this case.</li>';
+  $('ntFill').disabled = !rows.some(r => !have.has(r.e.nt));
+}
+function ntFill(scan) {
+  const have = new Set(S.entries.map(e => e.nt).filter(Boolean));
+  const add = scan.networks.map(n => ntEntry(n, scan.caseId)).filter(e => e && !have.has(e.nt));
+  if (!add.length) return;
+  keepUndo(); ui.removed = [];
+  for (const e of add) {
+    if (!allSites().some(s => s[0] === e.platform)) S.custom.push([e.platform, domainFor(e.platform)]);
+    e.seq = nextSeq(); S.entries.push(e);
+  }
+  sortEntries(add[0]);
+  renderAll();
+  const empty = add.filter(e => !e.ids).length;
+  offerUndo(`Filled ${add.length} finding${add.length === 1 ? '' : 's'} from case ${scan.caseId || ''}.` +
+    (empty ? ` ${empty} still need${empty === 1 ? 's' : ''} identifiers (${empty === 1 ? 'its network page was' : 'their network pages were'} not opened).` : ''));
+}
+$('ntBtn').addEventListener('click', () => {
+  nt.pasted = null; $('ntJson').value = ''; $('ntJson').removeAttribute('aria-invalid');
+  window.postMessage({ type: 'network-transfer:request' }, location.origin === 'null' ? '*' : location.origin);
+  ntRender(); $('ntDlg').showModal();
+});
+$('ntCase').addEventListener('change', () => { nt.pasted = null; $('ntJson').value = ''; ntPreview(); });
+$('ntJson').addEventListener('input', ev => {
+  const t = ev.target.value.trim();
+  let scans = [];
+  try { scans = t ? ntScans(JSON.parse(t)) : []; } catch {}
+  nt.pasted = scans[0] || null;
+  if (t && !nt.pasted) ev.target.setAttribute('aria-invalid', 'true'); else ev.target.removeAttribute('aria-invalid');
+  ntPreview();
+});
+$('ntForm').addEventListener('submit', ev => {
+  if (ev.submitter?.value !== 'fill') return;
+  const scan = ntCurrent();
+  if (scan) setTimeout(() => ntFill(scan));
+});
+// the extension (0.4+) answers a request, and also sends again whenever a scan is saved
+window.addEventListener('message', ev => {
+  if (ev.source !== window || ev.data?.type !== 'network-transfer:scans') return;
+  nt.scans = ntScans(ev.data.scans);
+  $('ntBtn').classList.toggle('solid', nt.scans.length > 0);
+  if ($('ntDlg').open) { const keep = $('ntCase').value; ntRender(); if (nt.scans[keep]) { $('ntCase').value = keep; ntPreview(); } }
+});
+window.postMessage({ type: 'network-transfer:request' }, location.origin === 'null' ? '*' : location.origin);
 
 /* ---------- self-check of the template rules ---------- */
 (() => {
