@@ -805,7 +805,7 @@ function renderStatus() {
   $('copyAnyway').hidden = !ui.warn;
   $('copyAll').hidden = ui.warn;
   $('showGap').hidden = !ui.warn;
-  $('undoClear').hidden = !(ui.removed.length || ui.undo === 'Report cleared.' || ui.undo.startsWith('Filled '));
+  $('undoClear').hidden = !(ui.removed.length || ui.undo === 'Report cleared.' || /^(Filled|New report for) /.test(ui.undo));
   $('undoClear').textContent = ui.removed.length ? 'Undo remove' : 'Undo';
   // per-step state: counts of what is left, and the numeral shows it
   const refs = gapRefs(), n = [0, 0, 0, 0];
@@ -1465,11 +1465,17 @@ function ntPreview() {
     '<li>No Match or Possible Match networks in this case.</li>';
   $('ntFill').disabled = !rows.some(r => !have.has(r.e.nt));
 }
-function ntFill(scan) {
+// fresh: start a new report first (the extension's Send), keeping only the format choices
+function ntFill(scan, fresh = false) {
+  if (fresh) {
+    keepUndo(); ui.removed = []; ui.copiedAt = null;
+    S = { ...structuredClone(BLANK), report: S.report, chubbs: S.chubbs };
+    syncTop();
+  }
   const have = new Set(S.entries.map(e => e.nt).filter(Boolean));
   const add = scan.networks.flatMap(n => ntEntries(n, scan.caseId)).filter(e => !have.has(e.nt));
-  if (!add.length) { $('status').textContent = `Nothing new to fill from case ${scan.caseId || ''}: every network is already here.`; return; }
-  keepUndo(); ui.removed = [];
+  if (!add.length) { if (fresh) renderAll(); $('status').textContent = `Nothing new to fill from case ${scan.caseId || ''}: every network is already here.`; return; }
+  if (!fresh) { keepUndo(); ui.removed = []; }
   for (const e of add) {
     if (!allSites().some(s => s[0] === e.platform)) S.custom.push([e.platform, domainFor(e.platform)]);
     e.seq = nextSeq(); S.entries.push(e);
@@ -1477,7 +1483,7 @@ function ntFill(scan) {
   sortEntries(add[0]);
   renderAll();
   const empty = add.filter(e => !e.ids).length;
-  offerUndo(`Filled ${add.length} finding${add.length === 1 ? '' : 's'} from case ${scan.caseId || ''}.` +
+  offerUndo(`${fresh ? 'New report for ' : 'Filled ' + add.length + ' finding' + (add.length === 1 ? '' : 's') + ' from case '}${scan.caseId || ''}${fresh && scan.subject ? ' - ' + scan.subject : ''}${fresh ? `: ${add.length} finding${add.length === 1 ? '' : 's'}` : ''}.` +
     (empty ? ` ${empty} still need${empty === 1 ? 's' : ''} identifiers (${empty === 1 ? 'its network page was' : 'their network pages were'} not opened).` : ''));
 }
 $('ntBtn').addEventListener('click', () => {
@@ -1507,7 +1513,7 @@ window.addEventListener('message', ev => {
     const scan = ntScans(ev.data.scan)[0];
     if (!scan) return;
     if ($('ntDlg').open) $('ntDlg').close();
-    ntFill(scan);
+    ntFill(scan, !!ev.data.fresh);
     return;
   }
   if (ev.data?.type !== 'network-transfer:scans') return;
