@@ -47,6 +47,13 @@
   .err { display: block; color: var(--gap); font-size: 12.5px; margin-top: 5px; }
   .hint { display: block; color: var(--ink-2); font-size: 12.5px; margin-top: 5px; }
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .switch { display: inline-flex; gap: 10px; align-items: center; font-size: 14px; font-weight: 600; margin-top: 14px; cursor: pointer; }
+  .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .switch span { width: 38px; height: 22px; border-radius: 999px; background: #CFCFCA; position: relative; transition: background .15s; }
+  .switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .switch input:checked + span { background: #000; }
+  .switch input:checked + span::after { transform: translateX(16px); }
+  .switch input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
   .check { display: flex; gap: 8px; align-items: center; font-size: 14px; margin-top: 14px; }
   .off { opacity: .4; }
 
@@ -465,7 +472,7 @@ const RH = ['rh', '', '', 'rh'];
 const FIELDS = {
   account: [IDS, ['metrics', 'This account has', '', 'counts'], ['demo', 'Other Information', '', 'demo'],
     ['date', 'Last active on', 'April 20, 2020', 'half'], ['activity', 'When the subject…', 'posted a photo', 'half'],
-    ['inactive', 'The account was inactive (used when Last active on is empty)', '', 'check'], ['private', 'The account was set to private', '', 'check'], RH,
+    ['private', 'Private', '', 'toggle'], RH,
     ['pubNoun', 'Public media of the subject also found', 'photos and videos'], ['pubIds', 'Public media identified by', 'facial match', 'rich'],
     ['shared', 'Shared account', '', 'check']],
   possible: [FOUND_BY],
@@ -479,7 +486,7 @@ const FIELDS = {
   record: [IDS, ['arrest', 'Arrest details', '', 'arrest'], RH],
 };
 const MORE = new Set(['pubNoun', 'pubIds', 'shared']); // rarely used account fields, folded away
-const REQUIRED = new Set(['ids', 'date', 'sites', 'info', 'site']);   // the fields that leave a (gap) when empty
+const REQUIRED = new Set(['ids', 'sites', 'info', 'site']);   // the fields that leave a (gap) when empty
 
 /* ---------- state ---------- */
 const BLANK = { report: 'Analyst Plus', pron: '', hasRel: true, chubbs: false, rels: [{ name: '', url: '' }],
@@ -620,9 +627,8 @@ function account(e, nth) {
   s += countsText(e, 'This account');
   s += aboutText(e);
   if (e.private) s += 'The account was set to private. ';
-  if ((e.date || '').trim() || !(e.inactive || e.private))
-    s += `The account was last active on ${v(e.date, 'date', e, 'date')}${(e.activity || '').trim() ? ` when the subject ${esc(clause(e.activity))}` : ''}. `;
-  else if (e.inactive) s += 'The account was inactive. ';
+  // no last active date means the account is inactive
+  s += (e.date || '').trim() ? `The account was last active on ${esc(e.date.trim())}${(e.activity || '').trim() ? ` when the subject ${esc(clause(e.activity))}` : ''}. ` : 'The account was inactive. ';
   if (pub) s += `In addition, public ${v(e.pubNoun, 'photos/videos/posts', e, 'pubNoun')} of the subject were also identified. These were identified by ${rv(e.pubIds, 'identifiers', e, 'pubIds')}. `;
   s += rhOr(e, 'N' + NO(pub ? 'them' : 'this account').slice(1));
   return s + (e.shared ? ' (Shared Account)' : '');
@@ -932,6 +938,7 @@ function fieldHTML(e, [k, label, ph, kind, opts]) {
       <span class="hint">Written as typed: "contains … property related information".</span>` : ''}</fieldset>`;
   }
   const id = `f-${k}`, val = esc(e[k] ?? '');
+  if (kind === 'toggle') return `<label class="switch"><input type="checkbox" role="switch" id="${id}" data-f="${k}" ${e[k] ? 'checked' : ''}><span aria-hidden="true"></span>${label}</label>`;
   if (kind === 'check') return `<label class="check"><input type="checkbox" id="${id}" data-f="${k}" ${e[k] ? 'checked' : ''}> ${label}</label>`;
   const req = REQUIRED.has(k) ? '<span class="req">Required</span>' : '';
   let input;
@@ -1647,9 +1654,8 @@ window.postMessage({ type: 'network-transfer:request' }, location.origin === 'nu
   const ch = highlights().slice(2).map(strip);
   console.assert(ch[0].endsWith('at this time.URL: https://facebook.com/john.arce.37') && ch[1].endsWith('URL: (URL)') && ch.length === 3 && fieldsFor(S.entries[0])[1][0] === 'url' && !fieldsFor(S.entries[2]).some(f => f[0] === 'url'), 'chubbs URL lines');
   const ac = o => strip(account({ platform: 'Facebook', type: 'account', ids: 'name', ...o }, 1));
-  console.assert(ac({ inactive: true }).includes('This account was') || ac({ inactive: true }).includes('The account was inactive. No apparent'), 'inactive');
-  console.assert(ac({ private: true }).includes('The account was set to private. No apparent') && ac({ private: true, date: 'May 1, 2020' }).includes('set to private. The account was last active on May 1, 2020.')
-    && ac({ inactive: true, date: 'May 1, 2020' }).includes('last active on May 1, 2020') && !ac({ inactive: true, date: 'May 1, 2020' }).includes('inactive') && ac({}).includes('last active on (date)'), 'private / date wins');
+  console.assert(ac({}).includes('The account was inactive. No apparent') && ac({ date: 'May 1, 2020' }).includes('last active on May 1, 2020.') && !ac({ date: 'May 1, 2020' }).includes('inactive')
+    && ac({ private: true }).includes('The account was set to private. The account was inactive.') && ac({ private: true, date: 'May 1, 2020' }).includes('set to private. The account was last active on May 1, 2020.'), 'inactive when no date; private toggle');
   S.chubbs = false;
   console.assert(!highlights().join('').includes('URL:'), 'no URL lines without chubbs');
   console.assert(describe(3, 0) === '3 empty' && describe(1, 2) === "1 empty, 2 URLs won't link" && describe(0, 1) === "1 URL won't link", 'status wording');
