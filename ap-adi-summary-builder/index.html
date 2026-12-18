@@ -750,14 +750,14 @@ function finalBullet() {
 }
 
 /* ---------- Progressive summary: three bullets (Progressive Summary Template, Apr 1, 2025) ----------
-   Uses "party" for the subject and "family members" for relatives. Only matched findings are counted;
-   possible matches are left out of these bullets. */
+   Uses "party" for the subject and "family members" for relatives. Progressive has no possible matches:
+   every finding counts as a match, and the card hides the Match / Possible match switch. */
 const isProg = () => S.report === 'Progressive';
 const isGoFundMe = e => /gofundme/i.test(e.platform);
 const PROG_LEAD = 'Searches of multiple social media sites including but not limited to Facebook, Instagram, X (Twitter), YouTube, LinkedIn, TikTok, Pinterest, Strava, Foursquare, and Tumblr, in addition to an in-depth Google search was performed with a specific analysis focused on the aforementioned categories. All provided information, as well as discovered information, was utilized in the search.';
 const uniqSites = list => join([...new Set(list.map(e => esc(siteName(e.platform))))]);
 function progFacts() {
-  const E = S.entries.filter(e => !e.possible);
+  const E = S.entries;
   const acc = E.filter(e => e.type === 'account' && !isGoFundMe(e));
   const pages = E.filter(e => e.type === 'business' && !isGoogle(e)), webs = E.filter(e => e.type === 'business' && isGoogle(e));
   const pub = E.filter(e => e.type === 'public'), google = E.some(e => e.type === 'pse' || e.type === 'review');
@@ -781,7 +781,7 @@ function progHave(f, withCounts) {
 const asWellAs = items => items.length === 2 && /business/.test(items[0]) ? `${items[0]}, as well as ${items[1]}` : join(items);
 // relevant information typed on the findings, in bold
 function progRH() {
-  const rh = S.entries.filter(e => !e.possible && hasRH(e));
+  const rh = S.entries.filter(hasRH);
   if (!rh.length) return '';
   return ' <b>' + rh.map(e => (e.rh || '').trim() ? `<mark data-entry="${S.entries.indexOf(e)}">${esc(sent(e.rh))}</mark>` : gap('what was found', at(e, 'rh')) + '.').join(' ') + '</b>';
 }
@@ -833,7 +833,7 @@ function progFinal() {
   } else {
     const items = [n === 1 ? '1 personal social media account' : `${n} personal social media accounts`, ...have];
     if (f.pubText) items.push(f.pubText);
-    s = `In summation, ${join(items)} ${items.length === 1 ? 'was' : 'were'} identified for the party.`;
+    s = `In summation, ${join(items)} ${items.length === 1 && n === 1 ? 'was' : 'were'} identified for the party.`;
   }
   return `${s} After a thorough investigation, ${rh}`;
 }
@@ -1053,7 +1053,7 @@ const hasUrlLine = e => S.chubbs && !isProg() && !isGoogle(e) && (e.type === 'ac
 const URL_FIELD = ['url', 'URL', 'https://www.facebook.com/john.arce.37'];
 const PROG_KEYS = new Set(['ids', 'rh', 'noun', 'plural', 'sites', 'site']);
 function fieldsFor(e) {
-  const fs = isProg() ? baseFields(e).filter(f => PROG_KEYS.has(f[0])) : baseFields(e);
+  const fs = isProg() ? baseFields({ ...e, possible: false }).filter(f => PROG_KEYS.has(f[0])) : baseFields(e);
   if (!hasUrlLine(e)) return fs;
   const at = fs.findIndex(f => f[0] === 'ids') + 1;
   return [...fs.slice(0, at), URL_FIELD, ...fs.slice(at)];
@@ -1077,7 +1077,7 @@ function renderCard() {
   renderTabs();
   if (!n) { card.innerHTML = `<div class="editor empty">No findings yet. Pick a site above to add one.<br>With no findings, the report says no social media presence was found.</div>`; return; }
   const e = S.entries[S.page], kinds = isGoogle(e) ? KINDS_GOOGLE : KINDS_SOCIAL;
-  const canPossible = e.type === 'account' || e.type === 'pse' || e.type === 'business';
+  const canPossible = !isProg() && (e.type === 'account' || e.type === 'pse' || e.type === 'business');
   const fs = fieldsFor(e), main = fs.filter(f => !MORE.has(f[0])), more = fs.filter(f => MORE.has(f[0]));
   const g = groups()[groupOf(S.page)], pos = g.idx.indexOf(S.page);
   const pager = g.idx.length > 1 ? `<div class="sub-pager" aria-label="${esc(e.platform)} findings">
