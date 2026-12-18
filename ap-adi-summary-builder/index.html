@@ -1361,8 +1361,19 @@ document.addEventListener('keydown', ev => {
 const NT_ALIAS = { 'x': 'Twitter', 'x (twitter)': 'Twitter', 'twitter (x)': 'Twitter', 'google search': 'Google', 'mugshots': 'Mugshot' };
 const nt = { scans: [], pasted: null };
 // "Facebook #2" is the 2nd Facebook in the case's list; the site name is the part before it
+// "Facebook #2", "Facebook 2", "Facebook (2)", "2. Facebook" -> "Facebook", so a numbered main site
+// isn't treated as an added site. Names that are only a number ("411") or start one ("123 People") stay.
+function ntBaseName(raw) {
+  let name = String(raw || '').replace(/\(\s*BA\s*\)/gi, '').replace(/\s+/g, ' ').trim();
+  for (let i = 0; i < 3; i++) {
+    const next = name.replace(/^\d+\s*[.)\-:]\s*(?=\D)/, '').replace(/(?<=\D)\s*(#\s*\d+|\(\s*\d+\s*\)|\[\s*\d+\s*\]|-\s*\d+|\d+)\s*$/, '').trim();
+    if (next === name || !next) break;
+    name = next;
+  }
+  return name;
+}
 function ntPlatform(raw) {
-  const name = String(raw || '').replace(/\s*#\d+\s*$/, '').replace(/\(\s*BA\s*\)/gi, '').replace(/\s+/g, ' ').trim();
+  const name = ntBaseName(raw);
   const low = name.toLowerCase(), alias = NT_ALIAS[low];
   if (alias) return alias;
   const known = allSites().find(s => s[0].toLowerCase() === low) || NET_ITEMS.find(x => x.name.toLowerCase() === low);
@@ -1484,6 +1495,8 @@ window.postMessage({ type: 'network-transfer:request' }, location.origin === 'nu
 
 /* ---------- self-check of the template rules ---------- */
 (() => {
+  console.assert(['Facebook #2', 'Facebook 2', 'Facebook2', 'Facebook (3)', '2. Facebook', 'Facebook (BA) #2', 'Facebook - 2'].every(n => ntBaseName(n) === 'Facebook')
+    && ntBaseName('411') === '411' && ntBaseName('123 People') === '123 People' && ntPlatform('instagram 2') === 'Instagram' && ntPlatform('X #2') === 'Twitter', 'case names lose their numbers');
   const keep = S, strip = h => h.replace(/<[^>]+>/g, '');
   S = structuredClone(BLANK); S.rels = [];
   console.assert(relatives() === "Searches for the subject's relatives were also performed, but none were positively identified at this time.", 'rel 0');
