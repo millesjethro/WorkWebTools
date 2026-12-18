@@ -357,3 +357,7 @@ input:disabled { opacity: .55; }
 /* Click a row's link to go to its tab */
 .row .url-input[data-tab-jump] { cursor: pointer; }
 .row .url-input[data-tab-jump]:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+
+/* Bulk Mode: Copy list / Export Excel for the collected URLs */
+.url-export { display: flex; gap: 8px; margin-left: auto; }
+.btn--sm { height: 32px; padding: 0 12px; font-size: 12px; }

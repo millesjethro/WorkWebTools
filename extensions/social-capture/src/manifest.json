@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "SOCIAL CAPTURE",
   "description": "SOCIAL CAPTURE: screenshooter and social media capture tools in one extension.",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "icons": {
     "16": "icon/16.png",
     "32": "icon/32.png",
@@ -118,7 +118,7 @@
       "description": "Capture generic page (all)"
     }
   },
-  "version_name": "0.3.2",
+  "version_name": "0.3.3",
   "background": {
     "service_worker": "background.js"
   },
