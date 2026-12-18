@@ -253,6 +253,9 @@
   .sheet [data-entry] { cursor: pointer; border-radius: 4px; }
   .sheet [data-entry]:hover { background: #F4F4F0; box-shadow: 0 0 0 6px #F4F4F0; }
   .sheet .current { background: #F4F4F0; box-shadow: 0 0 0 6px #F4F4F0, 0 0 0 7.5px #000; }
+  /* a finding and its Chubbs URL bullet are outlined together as one box */
+  .sheet li.current:has(+ li.current[data-url]) { border-radius: 4px 4px 0 0; clip-path: inset(-8px -8px 0 -30px); }  /* -30px keeps the bullet dot */
+  .sheet li.current[data-url] { border-radius: 0 0 4px 4px; clip-path: inset(0 -8px -8px -30px); }
   mark { background: var(--hi); color: inherit; padding: 0 1px; }
   .gap { color: var(--gap); font-style: italic; }
   .gap[data-go] { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
