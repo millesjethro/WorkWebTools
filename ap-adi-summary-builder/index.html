@@ -957,7 +957,7 @@ function fieldsFor(e) {
 }
 function urlLine(e, i) {
   const u = normUrl(e.url || '');
-  return `<li data-entry="${i}">URL: ${!u ? gap('URL', at(e, 'url')) : goodUrl(u) ? `<a href="${esc(u)}">${esc(u)}</a>` : esc(u)}</li>`;
+  return `<li data-entry="${i}" data-url="1">URL: ${!u ? gap('URL', at(e, 'url')) : goodUrl(u) ? `<a href="${esc(u)}">${esc(u)}</a>` : esc(u)}</li>`;
 }
 function baseFields(e) {
   if (e.type === 'account') return e.possible ? FIELDS.possible : FIELDS.account;
@@ -1339,10 +1339,20 @@ $('undoClear').addEventListener('click', () => {
 async function copyReport() {
   const n = $('highlights').cloneNode(true);
   n.querySelectorAll('mark').forEach(m => m.replaceWith(...m.childNodes));
+  // A blank line after every bullet (Word and Docs keep paragraph spacing), except that a Chubbs
+  // "URL:" bullet sits right under its finding.
+  const lis = [...n.children];
+  lis.forEach((li, k) => {
+    const after = k < lis.length - 1 && !lis[k + 1].dataset.url ? '11pt' : '0';
+    const ps = [...li.querySelectorAll('p')], lead = document.createElement('p');
+    while (li.firstChild && li.firstChild.nodeName !== 'P') lead.appendChild(li.firstChild);
+    li.prepend(lead);
+    [lead, ...ps].forEach((p, j, all) => { p.style.margin = `0 0 ${j === all.length - 1 ? after : '11pt'}`; });
+  });
   n.querySelectorAll('[class], [data-go], [data-entry]').forEach(el => { el.removeAttribute('class'); el.removeAttribute('data-go'); el.removeAttribute('data-entry'); });
-  n.querySelector('li:last-child').innerHTML = `<b>${n.querySelector('li:last-child').innerHTML}</b>`;
+  n.querySelectorAll('li:last-child > p').forEach(p => { p.innerHTML = `<b>${p.innerHTML}</b>`; });
   n.removeAttribute('id'); n.style.cssText = 'font-family:Arial;font-size:11pt';
-  const text = [...$('highlights').children].map(li => '• ' + li.innerText.replace(/\n+/g, '\n\n')).join('\n\n');
+  const text = [...$('highlights').children].map((li, k) => (k && !li.dataset.url ? '\n\n' : k ? '\n' : '') + '• ' + li.innerText.replace(/\n+/g, '\n\n')).join('');
   ui.warn = false;
   try {
     await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([n.outerHTML], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
