@@ -392,3 +392,16 @@ resetWidthBtn.addEventListener("click", () => {
   });
 });
 
+
+// Floating Buttons: turn the on-page Facebook and LinkedIn / RocketReach buttons on or off
+(() => {
+  const boxes = { facebook: document.getElementById("floatFacebook"), rocket: document.getElementById("floatRocket") };
+  chrome.storage.local.get({ floatingButtons: {} }, ({ floatingButtons }) => {
+    for (const [key, box] of Object.entries(boxes)) box.checked = floatingButtons[key] !== false;
+  });
+  for (const box of Object.values(boxes)) {
+    box.addEventListener("change", () => {
+      chrome.storage.local.set({ floatingButtons: { facebook: boxes.facebook.checked, rocket: boxes.rocket.checked } });
+    });
+  }
+})();

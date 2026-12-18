@@ -30,8 +30,16 @@
     return /^\/in\/[^/]+/.test(location.pathname);
   }
 
+
+  // on/off from the popup's Tools tab (Floating Buttons)
+  let enabled = true;
+  chrome.storage.local.get({ floatingButtons: {} }, ({ floatingButtons }) => { enabled = floatingButtons.rocket !== false; syncButton(); });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes.floatingButtons) { enabled = changes.floatingButtons.newValue?.rocket !== false; syncButton(); }
+  });
+
   function syncButton() {
-    const visible = matchesPage();
+    const visible = enabled && matchesPage();
     if (visible && !host.isConnected) {
       document.body.append(host);
     } else if (!visible && host.isConnected) {

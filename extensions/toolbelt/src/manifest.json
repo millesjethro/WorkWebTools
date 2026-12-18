@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Toolbelt — Translate, Delete, Items, Source, Width & Links",
-  "version": "1.2.9",
+  "version": "1.3.0",
   "author": "Milles Jethro D Del Rosario",
   "description": "Translate and edit pages, remove elements, count items, copy source, adjust width, and inspect links with Link Shower.",
   "permissions": [

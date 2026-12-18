@@ -75,8 +75,16 @@
     return "https://www.facebook.com/" + owner + "/posts/" + id + (reelOrWatch ? "/?comment_id=1" : ":0");
   }
 
+
+  // on/off from the popup's Tools tab (Floating Buttons)
+  let enabled = true;
+  chrome.storage.local.get({ floatingButtons: {} }, ({ floatingButtons }) => { enabled = floatingButtons.facebook !== false; syncButton(); });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes.floatingButtons) { enabled = changes.floatingButtons.newValue?.facebook !== false; syncButton(); }
+  });
+
   function syncButton() {
-    const visible = !!postUrl();
+    const visible = enabled && !!postUrl();
     if (visible && !host.isConnected) {
       document.body.append(host);
     } else if (!visible && host.isConnected) {
