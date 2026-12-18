@@ -762,7 +762,9 @@ function progFacts() {
   const E = S.entries;
   const acc = E.filter(e => e.type === 'account' && !isGoFundMe(e));
   const pages = E.filter(e => e.type === 'business' && !isGoogle(e)), webs = E.filter(e => e.type === 'business' && isGoogle(e));
-  const pub = E.filter(e => e.type === 'public'), google = E.some(e => e.type === 'pse' || e.type === 'review');
+  const pub = E.filter(e => e.type === 'public');
+  // counted by site: singular only for one Google finding with one site
+  const google = E.filter(e => e.type === 'pse' || e.type === 'review').reduce((t, e) => t + (e.type === 'pse' ? Math.max(1, richItems(e.sites).length) : 1), 0);
   const recs = {}; E.filter(e => e.type === 'record').forEach(e => { const n = recordNoun(e.platform) || e.platform; recs[n] = (recs[n] || 0) + 1; });
   const gfm = E.filter(e => e.type === 'account' && isGoFundMe(e)).length;
   // order: posts, photos, and videos
@@ -777,7 +779,7 @@ function progHave(f, withCounts) {
   if (f.webs.length) items.push(f.webs.length === 1 ? 'a business website' : `${withCounts ? f.webs.length + ' ' : ''}business websites`);
   Object.entries(f.recs).forEach(([n, k]) => items.push(k === 1 ? `${art(n).toLowerCase()} ${n}` : `${k} ${n}s`));
   if (f.gfm) items.push(f.gfm === 1 ? 'a GoFundMe page' : `${f.gfm} GoFundMe pages`);
-  if (f.google) items.push('Google search results');
+  if (f.google) items.push(f.google === 1 ? 'a Google search result' : 'Google search results');
   return items;
 }
 const asWellAs = items => items.length === 2 && /business/.test(items[0]) ? `${items[0]}, as well as ${items[1]}` : join(items);
@@ -1755,11 +1757,13 @@ window.postMessage({ type: 'network-transfer:request' }, location.origin === 'nu
   S.chubbs = false;
   console.assert(!highlights().join('').includes('URL:'), 'no URL lines without chubbs');
   { const keep2 = S; S = { ...structuredClone(BLANK), report: 'Progressive', pron: 'he', rels: [{ name: 'John Smith', url: 'https://www.facebook.com/js' }],
-      entries: [{ platform: 'Facebook', type: 'account', seq: 1 }, { platform: 'Google', type: 'pse', seq: 2 }] };
+      entries: [{ platform: 'Facebook', type: 'account', seq: 1 }, { platform: 'Google', type: 'pse', sites: 'Mylife, Radaris', seq: 2 }] };
     const pr = [...highlights(), finalBullet()].map(strip);
     console.assert(pr.length === 3 && pr[0].endsWith('A social media account for the party was found on Facebook; he was also found to have Google search results.')
       && pr[1] === "Searches for the party's family members were also conducted and 1 was identified: John Smith (Facebook). This account was thoroughly investigated and no apparent relevant information regarding the case was found on it at this time."
       && pr[2] === 'In summation, 1 personal social media account and Google search results were identified for the party. After a thorough investigation, no apparent relevant information regarding the case was found at this time.', 'progressive template');
+    S.entries[1].sites = 'Mylife, Radaris'; console.assert(strip(finalBullet()).includes('account and Google search results were'), 'progressive: results');
+    S.entries[1].sites = 'Google'; console.assert(strip(finalBullet()).includes('account and a Google search result were') && strip(highlights()[0]).endsWith('found to have a Google search result.'), 'progressive: one result');
     S = keep2; }
   { const keep3 = S; S = { ...structuredClone(BLANK), pron: 'he', entries: [{ platform: 'Google', type: 'pse', sites: 'Mylife, Radaris', ids: 'name', seq: 1 }] };
     console.assert(strip(finalBullet()).includes('identified on public search engine results'), 'one Google, two sites: results');
