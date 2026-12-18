@@ -36,6 +36,10 @@
     .tool p { margin: 0; color: var(--t-ink-2); font-size: 14px; }
     .open { margin-top: auto; align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 16px; border-radius: 999px; background: #000; color: #fff; font-weight: 600; font-size: 14px; }
     .tool:hover .open { background: #2B2B2B; }
+    .tool.off { cursor: not-allowed; background: var(--t-line-soft); }
+    .tool.off:hover { border-color: var(--t-line); box-shadow: none; }
+    .tool.off h2, .tool.off p, .tool.off .tool-head { opacity: .55; }
+    .badge { margin-top: auto; align-self: flex-start; display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px; background: var(--t-hi); color: #000; border: 1px solid #000; font-weight: 700; font-size: 14px; }
     .soon { border-style: dashed; background: transparent; justify-content: center; align-items: center; text-align: center; color: var(--t-ink-2); min-height: 200px; font-weight: 600; }
     footer { border-top: 1px solid var(--t-rule); color: var(--t-ink-2); font-size: 13px; padding: 18px 0 32px; }
     @media (prefers-reduced-motion: reduce) { .tool { transition: none; } }
@@ -70,6 +74,7 @@
           name: 'Search String Generator',
           about: 'Turn what you know about a subject into ready-to-open searches on 13 platforms.',
           href: 'search-string-generator/',
+          maintenance: true,  // remove this line (and restore its page) to open the tool again
           icon: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M7.5 9h6M7.5 12h4"/>',
         },
         {
@@ -80,7 +85,13 @@
         },
       ];
       const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-      document.getElementById('tools').innerHTML = tools.map((t, i) => `
+      document.getElementById('tools').innerHTML = tools.map((t, i) => t.maintenance ? `
+        <div class="tool off" aria-disabled="true">
+          <span class="tool-head"><span class="num">${String(i + 1).padStart(2, '0')}</span><span class="icon"><svg viewBox="0 0 24 24">${t.icon}</svg></span></span>
+          <h2>${esc(t.name)}</h2>
+          <p>${esc(t.about)}</p>
+          <span class="badge">Under Maintenance</span>
+        </div>` : `
         <a class="tool" href="${esc(t.href)}">
           <span class="tool-head"><span class="num">${String(i + 1).padStart(2, '0')}</span><span class="icon"><svg viewBox="0 0 24 24">${t.icon}</svg></span></span>
           <h2>${esc(t.name)}</h2>
