@@ -1,6 +1,17 @@
 # RTS changelog
 Versioning (from 1.0.0): grand changes add 1.0.0, major changes add 0.1.0, minor changes add 0.0.1.
 
+## 1.0.3
+- New Client box in the popup: Standard, Cisive - IQ or Progressive Insurance.
+  - Standard runs every standard check, with no client rules.
+  - Any other client runs only its own rules plus the screenshot stats strip and the screenshot table checks (missing or duplicate URLs, metadata, file names, forbidden URLs).
+  - If the report's subheader names a different client than the one picked, the client name is outlined orange with a warning.
+- The client is no longer picked automatically from the subheader.
+
+## 1.0.2
+- Client rules moved into their own files, one per client, each starting with that client's rules in plain words: clients/progressive-insurance.js and clients/cisive-iq.js (+ cisive-iq.css). A new client is one more file in clients/ plus a line in manifest.json. The checks themselves are unchanged.
+- Fixed a false “Double space” next to a word another check had highlighted (e.g. a Progressive “relative” in a network summary).
+
 ## 1.0.1
 - Progressive Insurance: “Relative”, “Relatives”, “Subject” and “Subject’s” are also marked red in every network’s Profile Summary (Google included), not only in Report Highlights.
 

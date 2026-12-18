@@ -1,0 +1,9 @@
+/* Cisive - IQ: Public / Private switch beside the Profile Summary help icon */
+.smrb-privacy {
+  display: inline-flex; padding: 2px; border: 1px solid #b8c4bd; border-radius: 999px;
+  background: #f1f4f2; font: 600 12px/1 system-ui, sans-serif; cursor: pointer;
+}
+.smrb-privacy-opt { padding: 4px 9px; border-radius: 999px; color: #5b6b62; }
+.smrb-privacy:not(.smrb-privacy-private) .smrb-privacy-opt:first-child { background: #277655; color: #fff; }
+.smrb-privacy-private .smrb-privacy-opt:last-child { background: #c62231; color: #fff; }
+.smrb-privacy:focus-visible { outline: 2px solid #146b99; outline-offset: 2px; }

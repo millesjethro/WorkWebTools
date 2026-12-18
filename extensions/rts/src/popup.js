@@ -176,3 +176,29 @@ clearButton.addEventListener('click', async () => {
   clearStatus.textContent = `Cleared ${n} case${n === 1 ? '' : 's'}` + (openCase ? ` · case ${openCase} kept` : '') + '.';
 });
 prepareClear();
+
+// ---- Client: Standard or one of clients/*.js (each registers itself in RTS_CLIENTS) ----
+const clientBox = document.getElementById('client');
+chrome.storage.sync.get({ client: 'standard' }, ({ client }) => {
+  const clients = Object.entries(globalThis.RTS_CLIENTS || {})
+    .sort((a, b) => a[1].names[0].localeCompare(b[1].names[0]));
+  const options = [['standard', 'Standard'], ...clients.map(([key, c]) => [key, c.names[0]])];
+  for (const [value, label] of options) clientBox.add(new Option(label, value));
+  let saved = options.some(([value]) => value === client) ? client : 'standard';
+  clientBox.value = saved;
+  clientBox.disabled = false;
+  clientBox.addEventListener('change', async () => {
+    const next = clientBox.value;
+    clientBox.disabled = true;
+    try {
+      await chrome.storage.sync.set({ client: next });
+      saved = next;
+      status.textContent = '';
+    } catch {
+      clientBox.value = saved;
+      status.textContent = 'Couldn’t save the client.';
+    } finally {
+      clientBox.disabled = false;
+    }
+  });
+});

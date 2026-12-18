@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "RTS",
-  "version": "1.0.1",
+  "version": "1.0.3",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAs6Esa5tZCbBXqMonMFftAmrraS6rzR8Xc92uC7cTqtO/qrwc0ytYC3vetha4Rnff4e0LX9RgEe0Za19hZ/51n28P6a3OrbaqEzeapFdAlHTI7aoxf1/Kgzu5iS86ETZtNYi0Jpzk+LzcEIjk4OYG1/TX0RAi8SJmtvAx6w1ZTtuJkPqiCI4cBPiVrpV+rIW5xqmBj+tJuPXj6AhL5S5Rp+3G2L4oIqy93Q8hjCChUmmLN6YtlXvvUOyTPYW9d5dBllZogSkSsNtGxqF4gQ3eSVTEtcj8p2wRFR1aDFVN6DosVG0G8lOjwIkb1Xd+7FynlnMTjyi4WIIN/rvXUZ4cCQIDAQAB",
   "description": "RTS – outlines report issues (missing URLs, metadata, bad file names, double spaces) on Social Media Report Builder.",
   "permissions": [
@@ -26,10 +26,13 @@
         "modes/bulk_no_rh.js",
         "modes/bulk_rh.js",
         "modes/standard.js",
+        "clients/cisive-iq.js",
+        "clients/progressive-insurance.js",
         "content.js"
       ],
       "css": [
-        "content.css"
+        "content.css",
+        "clients/cisive-iq.css"
       ],
       "run_at": "document_idle"
     },

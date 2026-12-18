@@ -12,6 +12,10 @@
       <button type="button" id="ignore-tab" role="tab" aria-selected="false" aria-controls="ignore-panel" tabindex="-1">Ignore Words</button>
     </div>
     <section id="report-panel" role="tabpanel" aria-labelledby="report-tab">
+    <label class="client-pick" for="client">Client
+      <select id="client" aria-describedby="client-help" disabled></select>
+    </label>
+    <p id="client-help" class="client-help">Standard runs every standard check. Another client runs only its own rules, plus the screenshot stats.</p>
     <h2 id="mode-heading">Report Type</h2>
     <div id="modes" class="modes" role="radiogroup" aria-labelledby="mode-heading"></div>
     <label class="setting">Google link matching <span class="sw"><input type="checkbox" id="googleMatch" disabled><i></i></span></label>
@@ -44,5 +48,7 @@
   <script src="modes/bulk_no_rh.js"></script>
   <script src="modes/bulk_rh.js"></script>
   <script src="modes/standard.js"></script>
+  <script src="clients/cisive-iq.js"></script>
+  <script src="clients/progressive-insurance.js"></script>
   <script src="popup.js"></script>
 </body></html>

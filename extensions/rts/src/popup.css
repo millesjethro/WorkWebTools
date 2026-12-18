@@ -121,3 +121,7 @@ h2 {
 .clear-data button:focus-visible { outline: 2px solid #146b99; outline-offset: 2px; }
 .clear-data p { margin: 6px 0 0; color: #43564b; font-size: 12px; }
 .clear-data p:empty { display: none; }
+.client-pick { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px; font-weight: 600; }
+.client-pick select { flex: 1; max-width: 190px; padding: 5px 8px; border: 1px solid #a7b8af; border-radius: 6px; background: #fff; font: inherit; font-weight: 400; color: inherit; }
+.client-pick select:focus-visible { outline: 2px solid #146b99; outline-offset: 2px; }
+.client-help { margin: 0 0 12px; color: #5b6b62; font-size: 12px; }

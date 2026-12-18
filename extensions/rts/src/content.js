@@ -13,7 +13,7 @@
     formatting: 'yellow',
     relatives: 'orange', googleName: 'orange', placeholder: 'orange',
     duplicateUrl: 'orange', linkInSummary: 'orange',
-    noImage: 'orange', possibleImage: 'red', screenshotRows: 'red', otherFile: 'red', socmedLink: 'orange', missingSame: 'red', forbiddenUrl: 'red', orangeText: 'yellow', mediaDup: 'orange', dupImageName: 'yellow', businessPage: 'red', progressive: 'red', cisivePrivate: 'red',
+    noImage: 'orange', possibleImage: 'red', screenshotRows: 'red', otherFile: 'red', socmedLink: 'orange', missingSame: 'red', forbiddenUrl: 'red', orangeText: 'yellow', mediaDup: 'orange', dupImageName: 'yellow', businessPage: 'red', clientMismatch: 'orange',
   };
   // Modes live in their own files (modes/<name>.js, loaded before this file); each one registers itself in RTS_MODES.
   const MODES = globalThis.RTS_MODES || {};
@@ -29,7 +29,7 @@
   const FILE_EXT = new Set(['txt','jpg','jpeg','png','gif','webp','pdf','html','htm','css','js','json','csv','doc','docx','xls','xlsx','zip','mp4','svg']);
   const SLD = new Set(['co','com','org','net','gov','edu','ac','or','ne','go']);
 
-  let settings = { enabled: true, mode: 'bulk_rh', googleMatch: true, googleIgnoredWords: [], relatedHighlightsOnTimeline: false, sameIgnoredWords: [] };
+  let settings = { enabled: true, client: 'standard', mode: 'bulk_rh', googleMatch: true, googleIgnoredWords: [], relatedHighlightsOnTimeline: false, sameIgnoredWords: [] };
   // Report Highlights keeps its timeline checks in every mode.
   const modeCfg = () => (pageType() === 'report_summaries' || settings.relatedHighlightsOnTimeline
     ? MODES.bulk_rh : MODES[settings.mode]) || MODES.bulk_rh || FALLBACK_MODE;
@@ -44,7 +44,8 @@
     && !(URL_FUNCTIONS.has(k) && skipNetworkScreenshotUrls());
   let observer = null, timer = null, stripScroll = 0;
   // Bootstrap tooltips, popovers, dropdowns and modal backdrops come and go on hover/click; they never change the report.
-  const TRANSIENT = '.tooltip,.popover,.dropdown-menu,.modal-backdrop,.toast,.sdc-rts-copy,.rts-profile-copy,.toolbelt-profile-copy,.smrb-privacy';   // + Copy buttons and the Cisive switch
+  const TRANSIENT = ['.tooltip,.popover,.dropdown-menu,.modal-backdrop,.toast,.sdc-rts-copy,.rts-profile-copy,.toolbelt-profile-copy',
+    ...Object.values(globalThis.RTS_CLIENTS || {}).map(c => c.uiSelector).filter(Boolean)].join(',');   // + Copy buttons and client controls
   let issues = [], seq = 0, ctx = { where: '', row: null };
   let elById = new Map();
 
@@ -123,13 +124,15 @@
            m[0].replace(/[ \u00A0]/g, '·') + s.slice(end, end + 14).replace(/\s+/g, ' ') + '…';
   }
   function wrapFormatting(root) {
+    // Text another check already wrapped (e.g. a highlighted word) still counts, so "a <wrapped>relative</wrapped> and"
+    // is not read as "a  and" (a double space); it is just never wrapped a second time.
     const parts = [];
     let full = '';
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     while (w.nextNode()) {
       const n = w.currentNode, p = n.parentElement;
-      if (!p || p.closest('[data-smrb-wrap],script,style,' + CFG.EXCLUDE)) continue;
-      parts.push({ n, start: full.length });
+      if (!p || p.closest('script,style,' + CFG.EXCLUDE)) continue;
+      parts.push({ n, start: full.length, wrapped: !!p.closest('[data-smrb-wrap]') });
       full += n.nodeValue;
     }
     const found = [];
@@ -146,6 +149,7 @@
       const res = { color: SEV.formatting, label: f.rule.label, detail: formatDetail(f.m), pre: f.rule.pre };
       let first = true;
       parts.forEach(o => {
+        if (o.wrapped) return;
         const ns = o.start, ne = ns + o.n.nodeValue.length;
         const s = Math.max(f.s, ns), e = Math.min(f.e, ne);
         if (s < e) {
@@ -756,169 +760,84 @@
     });
     return keys;
   }
-  // The client name in the subheader ("Progressive Insurance | The Analyst Plus | ..."). The first span of that row,
-  // found by its position or, if the layout moves, by the row's span.text-truncate.
-  function isProgressive() {
-    const client = document.querySelector(
-      '#webformSubheader > div > div:nth-of-type(1) > div:nth-of-type(1) > div > div:nth-of-type(2) > div:nth-of-type(2) > span:nth-of-type(1)'
-    ) || document.querySelector('#webformSubheader span.text-truncate');
-    return norm(client?.textContent) === 'progressive insurance';
-  }
-
   // The URL shown in #profile_link must not also be a hyperlink inside #profile_summary
-  // (except the link Progressive Insurance requires after an "Identified [word] Page:" label)
   function linkInSummaryChecks() {
     const keys = profileLinkKeys();
     if (!keys.size) return;
-    const progressive = isProgressive();
     scanned('profile_summary').forEach(s => bodiesOf(s).forEach(b => {
       ctx = { where: 'Profile summary', row: null };
       b.querySelectorAll('a[href]').forEach(a => {
         const k = hrefKey(a);
-        if (!k || !keys.has(k) || pageLabelLinks.has(a)) return;
-        const detail = progressive ? 'Progressive Insurance (Not Applicable)' : (a.getAttribute('href') || '').slice(0, 80);
+        if (!k || !keys.has(k)) return;
+        const detail = (a.getAttribute('href') || '').slice(0, 80);
         paint(a, SEV.linkInSummary, 'Profile link is hyperlinked in the summary', detail);
       });
     }));
   }
 
-  // ================= Progressive Insurance rules =================
-  // Report Summaries (Report Highlights) and every network's Profile Summary must not use "Relative(s)" or "Subject" / "Subject's".
-  const PROGRESSIVE_WORDS = /\b(?:relatives?|subject(?:['’]s)?)\b/gi;
-  const progressiveWords = body => wrapText(body, PROGRESSIVE_WORDS, m => ({
-    color: SEV.progressive, label: `Progressive Insurance: “${m[0]}” is not allowed in the summary`,
-    detail: 'Do not use Relative, Relatives, Subject or Subject’s',
-  }));
-  function progressiveSummaryWords() {
-    byId('report_highlights', 'Report highlights', el => bodiesOf(el).forEach(progressiveWords));
-  }
-  // Networks: no "Identified Account" anywhere in the page's text.
-  function progressiveIdentifiedAccount() {
-    summaryCheckRoots().forEach(root => {
-      let where = 'Page';
-      for (let p = root; p; p = p.parentElement) if (p.id && SECTION_NAMES[p.id]) { where = SECTION_NAMES[p.id]; break; }
-      ctx = { where, row: null };
-      rangeChecks(root, full => [...full.matchAll(/\bidentified\s+account\b/gi)].map(m => ({
-        s: m.index, e: m.index + m[0].length,
-        res: { color: SEV.progressive, label: 'Progressive Insurance: “Identified Account” is not allowed', detail: m[0] },
-      })));
-    });
-  }
-  // Networks (not Google): after "Identified Business Page:" / "Identified [word] Page:" the next word or phrase must be a
-  // hyperlink to the profile link. Those links are kept in pageLabelLinks so the "hyperlinked in the summary" check skips them.
-  let pageLabelLinks = new Set();
-  const PAGE_LABEL = /\bidentified\s+[\p{L}\p{N}][\p{L}\p{N}&'’-]*\s+page\s*:/giu;
-  function progressivePageLabels(body, keys) {
-    rangeChecks(body, (full, parts) => {
-      const items = [];
-      const nodeAt = pos => parts.find(({ n, start }) => pos >= start && pos < start + n.nodeValue.length)?.n;
-      for (const m of full.matchAll(PAGE_LABEL)) {
-        const labelEnd = m.index + m[0].length;
-        const next = full.slice(labelEnd).search(/[^\s\u00A0]/);
-        const label = m[0].replace(/\s+/g, ' ');
-        const markLabel = (why, detail) => items.push({ s: m.index, e: labelEnd,
-          res: { color: SEV.progressive, label: why, detail } });
-        if (next < 0) { markLabel(`Progressive Insurance: nothing follows “${label}”`, 'Add the page name, hyperlinked to the profile link'); continue; }
-        const start = labelEnd + next;
-        const link = nodeAt(start)?.parentElement.closest('a[href]');
-        if (!link || !link.getAttribute('href').trim()) {
-          const phrase = full.slice(start).match(/^[^\n.,;:]{1,60}/)?.[0].trimEnd() || full.slice(start, start + 1);
-          items.push({ s: start, e: start + phrase.length, res: { color: SEV.progressive,
-            label: `Progressive Insurance: the name after “${label}” must be hyperlinked to the profile link`, detail: phrase } });
-          continue;
-        }
-        const key = hrefKey(link);
-        if (keys.size && !keys.has(key)) {         // paint only adds a class, so it is safe while the text is being read
-          paint(link, SEV.progressive, `Progressive Insurance: the link after “${label}” is not the profile link`, (link.getAttribute('href') || '').slice(0, 80));
-          continue;
-        }
-        pageLabelLinks.add(link);
-      }
-      return items;
-    });
-  }
-
-  // ================= Cisive - IQ: Public / Private per network =================
-  // A Public / Private switch sits right of the Profile Summary help icon. The choice is saved per case in
-  // chrome.storage.local ("privacy:<caseId>" -> { "/webform/<caseId>/networks/<id>": "private" }); Public is the default.
-  // A Private network's summary must contain the private-account sentence.
-  const PRIVATE_LINE = 'At this time this account is private, and nothing from the pre-selected categories was found.';
-  const privacyCache = new Map();     // caseId -> { networkPath: 'private' } (loaded from storage)
-  const caseOf = () => /^\/webform\/([^/]+)(?:\/|$)/.exec(location.pathname)?.[1];
-  const networkPath = () => location.pathname.replace(/\/+$/, '');
-  function isCisiveIq() {
-    const client = document.querySelector(
+  // ================= Clients =================
+  // Client rules live in their own files (clients/<name>.js, loaded before this file). Each registers itself in
+  // RTS_CLIENTS. The client is picked in the popup's Client box: "Standard" runs the standard checks; any other client
+  // runs only its own hooks plus the screenshot stats and screenshot table checks. If the report's subheader names a
+  // different client, RTS warns on the client name. Hooks:
+  //   profileInformation(rts)          Profile Information page
+  //   reportSummaries(rts)             Report Summaries page
+  //   network(rts, info)               Networks page, before the summary checks (info: { google, summaries, state, category17 })
+  //   networkSummary(rts, body, info)  each summary body that is not "No match found.", before other checks wrap its text
+  //   networkAfter(rts, info)          Networks page, after the other checks
+  //   ui(rts, active)                  on every page change, to add or remove the client's own controls
+  // plus: names, check (a mode's checks key), uiSelector.
+  const CLIENTS = globalThis.RTS_CLIENTS || {};
+  const clientKey = t => norm(t).replace(/[\u2010-\u2015]/g, '-');
+  // The client name in the subheader ("Progressive Insurance | The Analyst Plus | ..."): the first span of that row,
+  // found by its position or, if the layout moves, by the row's span.text-truncate.
+  function clientName() {
+    const el = document.querySelector(
       '#webformSubheader > div > div:nth-of-type(1) > div:nth-of-type(1) > div > div:nth-of-type(2) > div:nth-of-type(2) > span:nth-of-type(1)'
     ) || document.querySelector('#webformSubheader span.text-truncate');
-    return norm(client?.textContent).replace(/[\u2010-\u2015]/g, '-') === 'cisive - iq';
+    return clientKey(el?.textContent);
   }
-  function loadPrivacy(id) {
-    if (privacyCache.has(id)) return true;
-    privacyCache.set(id, null);                                        // loading
-    chrome.storage.local.get('privacy:' + id).then(v => {
-      privacyCache.set(id, v['privacy:' + id] || {});
-      run();
-    }).catch(() => { privacyCache.set(id, {}); run(); });
-    return false;
+  // The client picked in the popup (null = Standard)
+  const selectedClient = () => (settings.client && settings.client !== 'standard' && CLIENTS[settings.client]) || null;
+  function activeClient() {
+    const client = selectedClient();
+    return client && on(client.check) ? client : null;
   }
-  async function setPrivacy(id, path, isPrivate) {
-    const map = { ...(privacyCache.get(id) || {}) };
-    if (isPrivate) map[path] = 'private'; else delete map[path];
-    privacyCache.set(id, map);
-    run();
-    try {
-      if (Object.keys(map).length) await chrome.storage.local.set({ ['privacy:' + id]: map });
-      else await chrome.storage.local.remove('privacy:' + id);
-    } catch { /* kept for this page; saved again on the next change */ }
-  }
-  // The switch lives outside run(): the site rebuilds the whole Profile Summary when you change network, so it is put
-  // back on the next animation frame whenever it is missing, like the sidebar Copy buttons.
-  function ensurePrivacyToggle() {
-    const want = settings.enabled && pageType() === 'networks' && on('cisivePrivate') && isCisiveIq() && !isGoogleNetwork();   // Google is exempt
-    const summary = want ? scanned('profile_summary')[0] : null;
-    const group = summary && (summary.querySelector(':scope > div:first-child > div:first-child') || summary.querySelector('h3')?.parentElement);
-    document.querySelectorAll('.smrb-privacy').forEach(t => { if (!group || t.parentElement !== group) t.remove(); });
-    if (!group) return;
-    const id = caseOf();
-    if (!id || !loadPrivacy(id) || !privacyCache.get(id)) return;
-    const path = networkPath();
-    const isPrivate = privacyCache.get(id)[path] === 'private';
-    let toggle = group.querySelector(':scope > .smrb-privacy');
-    if (!toggle) {
-      toggle = document.createElement('button');
-      toggle.type = 'button';
-      toggle.title = 'Cisive - IQ: click to switch between Public and Private';
-      toggle.innerHTML = '<span class="smrb-privacy-opt">Public</span><span class="smrb-privacy-opt">Private</span>';
-      toggle.addEventListener('click', event => {
-        event.preventDefault();
-        event.stopPropagation();
-        setPrivacy(toggle.dataset.case, toggle.dataset.path, toggle.getAttribute('aria-pressed') !== 'true');
-      });
-      const help = group.querySelector(':scope > .tooltip-container');
-      if (help) help.after(toggle); else group.append(toggle);
+  // The report's own client (from the subheader) differs from the one picked in the popup: warn on the client name.
+  function clientMismatchCheck() {
+    const el = document.querySelector(
+      '#webformSubheader > div > div:nth-of-type(1) > div:nth-of-type(1) > div > div:nth-of-type(2) > div:nth-of-type(2) > span:nth-of-type(1)'
+    ) || document.querySelector('#webformSubheader span.text-truncate');
+    const name = clientName();
+    if (!el || !name) return;
+    const picked = selectedClient();
+    const reportClient = Object.values(CLIENTS).find(c => c.names.some(n => clientKey(n) === name));
+    if (picked ? !picked.names.some(n => clientKey(n) === name) : !!reportClient) {
+      ctx = { where: 'Header', row: null };
+      const shown = el.textContent.trim();
+      paint(el, SEV.clientMismatch, picked
+        ? `RTS is set to ${picked.names[0]}, but this report is for ${shown}`
+        : `This report is for ${shown}: pick ${reportClient.names[0]} in RTS`,
+        'Change the Client in the RTS popup');
     }
-    const cls = 'smrb-privacy' + (isPrivate ? ' smrb-privacy-private' : '');
-    if (toggle.className !== cls) toggle.className = cls;
-    if (toggle.getAttribute('aria-pressed') !== String(isPrivate)) toggle.setAttribute('aria-pressed', String(isPrivate));
-    if (toggle.dataset.case !== id) toggle.dataset.case = id;
-    if (toggle.dataset.path !== path) toggle.dataset.path = path;
   }
-  let privacyFrame = 0;
-  const schedulePrivacyToggle = () => {
-    if (!privacyFrame) privacyFrame = requestAnimationFrame(() => { privacyFrame = 0; ensurePrivacyToggle(); });
+  const rts = {
+    paint, wrapText, rangeChecks, bodiesOf, byId, scanned, hrefKey, profileLinkKeys, summaryCheckRoots, textOf, norm,
+    pageType, isGoogleNetwork: () => isGoogleNetwork(),
+    where: (where, row = null) => { ctx = { where, row }; },
+    sectionName: el => { for (let p = el; p; p = p.parentElement) if (p.id && SECTION_NAMES[p.id]) return SECTION_NAMES[p.id]; return 'Page'; },
+    caseId: () => /^\/webform\/([^/]+)(?:\/|$)/.exec(location.pathname)?.[1],
+    networkPath: () => location.pathname.replace(/\/+$/, ''),
+    rerun: () => run(),
   };
-  // A Private network's summary must contain the private-account line.
-  function cisivePrivacyChecks() {
-    const id = caseOf();
-    if (!id || !loadPrivacy(id) || !privacyCache.get(id)) return;
-    if (privacyCache.get(id)[networkPath()] !== 'private') return;
-    const summary = scanned('profile_summary')[0];
-    if (!summary) return;
-    const clean = t => norm(t).replace(/[\u2018\u2019]/g, "'").replace(/\.$/, '');
-    if (clean(textOf(summary)).includes(clean(PRIVATE_LINE))) return;
-    ctx = { where: 'Profile summary', row: null };
-    paint(bodiesOf(summary)[0], SEV.cisivePrivate, 'Cisive - IQ: a private account needs the private-account line', PRIVATE_LINE);
+  function ensureClientUi() {
+    const active = settings.enabled ? activeClient() : null;
+    Object.values(CLIENTS).forEach(c => c.ui?.(rts, c === active));
   }
+  let clientUiFrame = 0;
+  const scheduleClientUi = () => {
+    if (!clientUiFrame) clientUiFrame = requestAnimationFrame(() => { clientUiFrame = 0; ensureClientUi(); });
+  };
 
   // ================= Pages =================
   // The numbers in the address are not static, so only the fixed words are matched:
@@ -1247,11 +1166,14 @@
   // ================= Page: /report_summaries =================
   function reportSummariesChecks() {
     // #attachments: nothing to do (it is in CFG.EXCLUDE)
-    if (on('formatting')) byId('report_highlights', 'Report highlights', el => bodiesOf(el).forEach(wrapFormatting));
-    if (on('placeholders')) placeholderChecks();
-    if (on('orangeText')) orangeTextChecks();
-    if (on('mediaLinks')) mediaLinkChecks();                                                                          // unfilled {Placeholder} in a coloured span
-    if (on('progressive') && isProgressive()) progressiveSummaryWords();
+    const client = selectedClient();
+    if (client) activeClient()?.reportSummaries?.(rts);                                                             // a client: only its own rules
+    else {
+      if (on('formatting')) byId('report_highlights', 'Report highlights', el => bodiesOf(el).forEach(wrapFormatting));
+      if (on('placeholders')) placeholderChecks();
+      if (on('orangeText')) orangeTextChecks();
+      if (on('mediaLinks')) mediaLinkChecks();                                                                        // unfilled {Placeholder} in a coloured span
+    }
     screenshotChecks();                                                                                                   // as usual: URL, metadata ...
   }
 
@@ -1340,11 +1262,24 @@
       SEV.noMatchSummary, expectations[state]);
   }
 
+  // A client picked in the popup: only its own rules, then the screenshot checks (as for Standard)
+  function clientNetworksChecks(client, state, google, summaries, policy) {
+    const category17 = isCategory17Network();
+    const info = { google, summaries, state, category17 };
+    client?.network?.(rts, info);
+    if (client?.networkSummary && !category17) summaries.forEach(el => {
+      const summary = norm(textOf(el).replace(/[\u200B-\u200D\uFEFF]/g, ''));
+      if (NO_MATCH_LINE.test(summary) || (state === 'none' && NO_MATCH_SEARCH_QUERY.test(summary))) return;
+      bodiesOf(el).forEach(body => { ctx = { where: 'Profile summary', row: null }; client.networkSummary(rts, body, info); });
+    });
+    client?.networkAfter?.(rts, info);
+    if (!policy) return;
+    screenshotRowRules(state, policy);
+    if (policy.details) screenshotChecks();
+  }
+
   function networksChecks(state, google, summaries, policy) {
     const category17 = isCategory17Network();
-    const progressive = on('progressive') && isProgressive();
-    const linkKeys = progressive && !google ? profileLinkKeys() : null;
-    if (on('cisivePrivate') && isCisiveIq() && !google) cisivePrivacyChecks();   // Google is exempt
     followersChecks();
     const noPersonal = [...document.querySelectorAll('[id="profile_summary"]')].some(e => /nopersonalmatchfound/.test(letters(textOf(e))));
 
@@ -1363,10 +1298,6 @@
 
     // #profile_summary
     const skippedSummaries = new Set();
-    if (progressive) summaries.forEach(el => {                         // every network, Google and Category 17 included
-      ctx = { where: 'Profile summary', row: null };
-      bodiesOf(el).forEach(progressiveWords);
-    });
     summaries.forEach(el => {
       ctx = { where: 'Profile summary', row: null };
       if (category17) {
@@ -1390,7 +1321,6 @@
         paint(bodiesOf(el)[0], SEV.noMatchSummary, expected[1]);
       }
       if (noMatch) return;
-      if (linkKeys) bodiesOf(el).forEach(body => progressivePageLabels(body, linkKeys));       // before other checks wrap the text
       if (on('formatting')) bodiesOf(el).forEach(body => {
         wrapFormatting(body);
         if (state !== 'none') trailingLineCheck(body);
@@ -1399,7 +1329,6 @@
       if (on('sameParen')) bodiesOf(el).forEach(sameParenChecks);
     });
     if (!category17 && state !== 'none' && on('linkInSummary')) linkInSummaryChecks();
-    if (progressive) progressiveIdentifiedAccount();
     if (on('placeholders')) placeholderChecks(skippedSummaries);
     if (on('orangeText')) orangeTextChecks(skippedSummaries);
     if (on('mediaLinks')) mediaLinkChecks(skippedSummaries);
@@ -1442,7 +1371,7 @@
     try {
       runChecks();
     } finally {                                   // a check that throws mid-way must not leave the page unwatched
-      ensurePrivacyToggle();
+      ensureClientUi();
       observe();
     }
   }
@@ -1450,16 +1379,21 @@
   function runChecks() {
     stripScroll = document.querySelector('.smrb-callout-strip')?.scrollLeft || 0;
     clear();
-    issues = []; seq = 0; ctx = { where: '', row: null }; elById = new Map(); pageLabelLinks = new Set();
+    issues = []; seq = 0; ctx = { where: '', row: null }; elById = new Map();
     if (!settings.enabled) return;
     const page = pageType();
     const state = page === 'networks' ? matchState() : null;
     const google = page === 'networks' && isGoogleNetwork();
     const summaries = page === 'networks' ? scanned('profile_summary') : [];
     const policy = page === 'networks' ? networkScreenshotPolicy(state, google, summaries) : null;
-    if (page === 'profile_information') profileInformationChecks();
+    const client = selectedClient();
+    if (page !== 'other') clientMismatchCheck();
+    if (page === 'profile_information') { if (client) activeClient()?.profileInformation?.(rts); else profileInformationChecks(); }
     else if (page === 'report_summaries') reportSummariesChecks();
-    else if (page === 'networks') networksChecks(state, google, summaries, policy);
+    else if (page === 'networks') {
+      if (client) clientNetworksChecks(activeClient(), state, google, summaries, policy);
+      else networksChecks(state, google, summaries, policy);
+    }
     if (page === 'report_summaries' || policy?.details) {
       renderScreenshotStatus();
     }
@@ -1480,7 +1414,7 @@
   function observe() {
     if (!observer) {
       observer = new MutationObserver(records => {
-        schedulePrivacyToggle();                  // cheap: only puts the Cisive switch back if it is missing
+        scheduleClientUi();                       // cheap: only puts a client's controls (e.g. the Cisive switch) back if missing
         if (!records.some(relevantMutation)) return;
         clearTimeout(timer);
         timer = setTimeout(run, 250);
@@ -1523,11 +1457,12 @@
   }
 
   // ================= Wiring =================
-  chrome.storage.sync.get({ enabled: true, mode: 'bulk_rh', googleMatch: true, googleIgnoredWords: [], relatedHighlightsOnTimeline: false, sameIgnoredWords: [] }, v => {
+  chrome.storage.sync.get({ enabled: true, client: 'standard', mode: 'bulk_rh', googleMatch: true, googleIgnoredWords: [], relatedHighlightsOnTimeline: false, sameIgnoredWords: [] }, v => {
     settings.enabled = v.enabled;
     settings.relatedHighlightsOnTimeline = v.relatedHighlightsOnTimeline;
     settings.sameIgnoredWords = v.sameIgnoredWords;
     settings.mode = v.mode;
+    settings.client = v.client;
     settings.googleMatch = v.googleMatch;
     settings.googleIgnoredWords = v.googleIgnoredWords;
     run();
@@ -1536,6 +1471,7 @@
     if (area !== 'sync') return;
     if (ch.enabled) settings.enabled = ch.enabled.newValue ?? true;
     if (ch.mode) settings.mode = ch.mode.newValue;
+    if (ch.client) settings.client = ch.client.newValue ?? 'standard';
     if (ch.googleIgnoredWords) settings.googleIgnoredWords = ch.googleIgnoredWords.newValue ?? [];
     if (ch.googleMatch) settings.googleMatch = ch.googleMatch.newValue;
     if (ch.relatedHighlightsOnTimeline) settings.relatedHighlightsOnTimeline = ch.relatedHighlightsOnTimeline.newValue ?? false;
