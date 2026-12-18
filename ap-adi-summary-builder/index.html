@@ -541,7 +541,8 @@ const v = (x, ph, e, k) => (x || '').trim() ? esc(x.trim()) : gap(ph, at(e, k));
 const heShe = () => S.pron || gap('he/she', 'gender');
 const lines = s => (s || '').split(/\n|,(?![^(]*\))/).map(x => x.trim()).filter(Boolean);
 const join = a => a.length < 3 ? a.join(' and ') : a.slice(0, -1).join(', ') + ', and ' + a.at(-1);
-const art = w => /^[aeiou]/i.test(w.trim()) ? 'An' : 'A';
+// "X (Twitter)" is read "ex", so it takes "An"
+const art = w => /^([aeiou]|x\b)/i.test(w.trim()) ? 'An' : 'A';
 const ord = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'));
 const sent = s => { s = (s || '').trim(); if (!s) return ''; s = s[0].toUpperCase() + s.slice(1); return /[.!?)]$/.test(s) ? s : s + '.'; };
 const clause = s => (s || '').trim().replace(/[.\s]+$/, '');
@@ -649,8 +650,9 @@ function relatives() {
     `${n === 1 ? 'This account was' : 'These accounts were'} thoroughly investigated and ${tail}`;
 }
 
-// in the report a site's name drops a trailing ".com" (Classmates.com reads as Classmates); other endings stay
-const siteName = name => name.replace(/\.com$/i, '');
+// in the report a site's name drops a trailing ".com" (Classmates.com reads as Classmates); other endings stay.
+// Twitter is written "X (Twitter)" in the report.
+const siteName = name => /^twitter$/i.test(name.trim()) ? 'X (Twitter)' : name.replace(/\.com$/i, '');
 function account(e, nth) {
   const p = siteName(e.platform), pub = (e.pubNoun || richText(e.pubIds)).trim();
   let s = `${nth > 1 ? `A ${ord(nth)}` : art(p)} ${esc(p)} account was identified by ${rv(e.ids, 'identifiers', e, 'ids')}. `;
@@ -659,7 +661,7 @@ function account(e, nth) {
   s += aboutText(e);
   if (e.private) s += 'The account was set to private. ';
   // no last active date means the account is inactive
-  s += (e.date || '').trim() ? `The account was last active on ${esc(e.date.trim())}${(e.activity || '').trim() ? ` when the subject ${esc(clause(e.activity))}` : ''}. ` : 'The account was inactive. ';
+  s += (e.date || '').trim() ? `The account was last active on ${esc(e.date.trim())}${(e.activity || '').trim() ? ` when the subject ${esc(clause(e.activity))}` : ''}. ` : 'The account is inactive. ';
   if (pub) s += `In addition, public ${v(e.pubNoun, 'photos/videos/posts', e, 'pubNoun')} of the subject were also identified. These were identified by ${rv(e.pubIds, 'identifiers', e, 'pubIds')}. `;
   s += rhOr(e, 'N' + NO(pub ? 'them' : 'this account').slice(1));
   return s + (e.shared ? ' (Shared Account)' : '');
@@ -711,11 +713,16 @@ function bookingText(e) {
 function business(e, nth = 1) {
   const web = isGoogle(e), what = web ? 'website' : 'page', where = web ? v(e.site, 'website', e, 'site') : esc(siteName(e.platform));
   const noun = web ? 'business website' : pageNoun(e), head = nth > 1 ? `A ${ord(nth)}` : e.possible ? 'A' : art(noun);
+  if (e.possible && !web) return `${nth > 1 ? `A ${ord(nth)}` : 'A'} possible ${where} ${noun} was found by ${rv(e.ids, 'identifiers', e, 'ids')}. No apparent relevant information regarding the case was found on this possible page at this time.`;
   if (e.possible) return `${head} possible ${noun} on ${where} was found by ${rv(e.ids, 'identifiers', e, 'ids')}. No apparent relevant information regarding the case was found on this possible ${what} at this time.`;
-  let s = `${head} ${noun} on ${where} was identified by ${rv(e.ids, 'identifiers', e, 'ids')}. `;
+  // pages read "A Facebook personal page was identified…"; business websites keep "A business website on (site)…"
+  let s = web ? `${head} ${noun} on ${where} was identified by ${rv(e.ids, 'identifiers', e, 'ids')}. `
+    : `${nth > 1 ? `A ${ord(nth)}` : art(siteName(e.platform))} ${where} ${noun} was identified by ${rv(e.ids, 'identifiers', e, 'ids')}. `;
   if (!web) s += countsText(e, 'This page');
+  // a page with no last activity is inactive, as accounts are
   if ((e.details || '').trim()) s += esc(sent(e.details)) + ' ';
-  return s + rhOr(e, 'N' + NO('it').slice(1));
+  else if (!web) s += 'The page is inactive. ';
+  return s + rhOr(e, 'N' + NO(web ? 'it' : 'this page').slice(1));
 }
 
 const isMatchedSearch = e => e.type === 'review' || (e.type === 'pse' && !e.possible);
@@ -726,8 +733,12 @@ const recordNoun = name => (RECORDS.find(([re]) => re.test((name || '').trim()))
 /* Report order (the user's rule): built-in site accounts, then their possible accounts, then Google,
    then added sites, then their possible accounts. Same site stays together, in the site list's order.
    Public media and business pages sit with their site's accounts until rules for them arrive. */
+// added sites that sit among the built-in ones: Threads comes right after TikTok, before Google
+const SLOT_AFTER = { threads: 'TikTok' };
+const builtInSlot = name => { const after = SLOT_AFTER[(name || '').trim().toLowerCase()];
+  return after ? BUILT_IN.findIndex(x => x[0] === after) + 0.5 : BUILT_IN.findIndex(x => x[0] === name); };
 function orderKey(e) {
-  const google = isGoogle(e), bi = BUILT_IN.findIndex(x => x[0] === e.platform), added = !google && bi < 0;
+  const google = isGoogle(e), bi = builtInSlot(e.platform), added = !google && bi < 0;
   const possible = (e.type === 'account' || e.type === 'business') && e.possible;
   if (e.type === 'business') {  // all business pages and websites sit at the bottom, before the summation
     const site = google ? BUILT_IN.length : added ? 1000 + (S.custom.findIndex(x => x[0] === e.platform) >>> 0) : bi;
@@ -1869,7 +1880,14 @@ window.postMessage({ type: 'network-transfer:request' }, location.origin === 'nu
   sortEntries();
   console.assert(S.entries.map(e => (e.possible ? 'P-' : '') + e.platform + ':' + e.type[0]).join() === 'Facebook:a,Google:p,Snapchat:a,Facebook:b,Facebook:b,Instagram:b,Google:b,P-Facebook:b', 'business order');
   const hs = highlights().map(strip).join(' | ');
-  console.assert(hs.includes('A 2nd business page on Facebook') && hs.includes('A possible business page on Facebook was found by') && hs.includes('A business website on Shop'), 'business sentences');
+  console.assert(hs.includes('A 2nd Facebook business page') && hs.includes('A possible Facebook business page was found by') && hs.includes('An Instagram business page was identified')
+    && hs.includes('found on this page at this time') && hs.includes('The page is inactive.') && hs.includes('A business website on Shop') && !hs.includes('A business website on Shop was identified by (identifiers). The page is inactive'), 'business sentences');
+  console.assert(strip(business({ platform: 'Facebook', type: 'business', page: 'personal page', ids: 'name', details: 'The last activity was in 2020.' })).startsWith('A Facebook personal page was identified by name. The last activity was in 2020. No apparent relevant information regarding the case was found on this page at this time.'), 'personal page sentence');
+  console.assert(strip(account({ platform: 'Twitter', type: 'account', ids: 'name' }, 1)).startsWith('An X (Twitter) account was identified') && strip(possibleAccount({ platform: 'Twitter', ids: 'name' })).startsWith('A possible X (Twitter) account'), 'X (Twitter) name');
+  S.custom = [['Threads', 'threads.net']];
+  S.entries = [{ platform: 'Google', type: 'pse', seq: 1 }, { platform: 'Threads', type: 'account', seq: 2 }, { platform: 'Pinterest', type: 'account', seq: 3 }, { platform: 'TikTok', type: 'account', seq: 4 }];
+  sortEntries();
+  console.assert(S.entries.map(e => e.platform).join() === 'TikTok,Threads,Pinterest,Google', 'Threads right after TikTok');
   console.assert(cleanRich('<div>Mylife</div><div><a href="https://radaris.com/1">Radaris</a></div>', true, ', ').replace(/(\s*,\s*)+/g, ', ').replace(/^, |, $/g, '') === 'Mylife, <a href="https://radaris.com/1">Radaris</a>', 'pasted lines become commas');
   console.assert(domainFor('Cash App') === 'cash.app' && domainFor('Classmates.com') === 'classmates.com' && domainFor('OK.ru') === 'ok.ru', 'network domains');
   console.assert(capFirst(' vimeo') === 'Vimeo' && capFirst('OK.ru') === 'OK.ru' && capFirst('eHarmony') === 'eHarmony' && capFirst('iheartradio') === 'Iheartradio', 'site name capitals');
@@ -1883,8 +1901,8 @@ window.postMessage({ type: 'network-transfer:request' }, location.origin === 'nu
   const ch = highlights().slice(2).map(strip);
   console.assert(ch[1] === 'URL: https://facebook.com/john.arce.37' && ch[3] === 'URL: (URL)' && ch.length === 5 && fieldsFor(S.entries[0])[1][0] === 'url' && !fieldsFor(S.entries[2]).some(f => f[0] === 'url'), 'chubbs URL lines');
   const ac = o => strip(account({ platform: 'Facebook', type: 'account', ids: 'name', ...o }, 1));
-  console.assert(ac({}).includes('The account was inactive. No apparent') && ac({ date: 'May 1, 2020' }).includes('last active on May 1, 2020.') && !ac({ date: 'May 1, 2020' }).includes('inactive')
-    && ac({ private: true }).includes('The account was set to private. The account was inactive.') && ac({ private: true, date: 'May 1, 2020' }).includes('set to private. The account was last active on May 1, 2020.'), 'inactive when no date; private toggle');
+  console.assert(ac({}).includes('The account is inactive. No apparent') && ac({ date: 'May 1, 2020' }).includes('last active on May 1, 2020.') && !ac({ date: 'May 1, 2020' }).includes('inactive')
+    && ac({ private: true }).includes('The account was set to private. The account is inactive.') && ac({ private: true, date: 'May 1, 2020' }).includes('set to private. The account was last active on May 1, 2020.'), 'inactive when no date; private toggle');
   S.chubbs = false;
   console.assert(!highlights().join('').includes('URL:'), 'no URL lines without chubbs');
   { const keep2 = S; S = { ...structuredClone(BLANK), report: 'Progressive', pron: 'he', rels: [{ name: 'John Smith', url: 'https://www.facebook.com/js' }],
