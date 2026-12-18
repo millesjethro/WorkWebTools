@@ -244,6 +244,13 @@
     font: 14.5px/1.55 Arial, Helvetica, sans-serif;
   }
   .sheet h3 { font-size: 16px; margin: 0 0 14px; color: #000; font-weight: 700; }
+  .sheet-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  /* dragging a finding: its group stays bright, a line shows where it will land */
+  .sheet [data-entry][draggable=true] { cursor: grab; }
+  .sheet .dragging { opacity: .45; }
+  .sheet .no-drop { opacity: .35; }
+  .sheet .drop-before { box-shadow: 0 -5px 0 -2px #000 !important; clip-path: none !important; }
+  .sheet .drop-after { box-shadow: 0 5px 0 -2px #000 !important; clip-path: none !important; }
   .sheet ul { padding-left: 22px; margin: 0; }
   .sheet li { margin-bottom: 12px; text-wrap: pretty; }
   .sheet li:has(+ li[data-url]) { margin-bottom: 0; }  /* the Chubbs URL bullet sits right under its finding */
@@ -406,7 +413,8 @@
 <aside id="preview" aria-label="Report preview">
   <div class="desk-scroll">
     <div class="sheet" id="sheet" tabindex="-1">
-      <h3 id="sheetTitle">Report Highlights</h3>
+      <div class="sheet-head"><h3 id="sheetTitle">Report Highlights</h3>
+        <button type="button" class="text-btn" id="autoOrder" hidden title="Undo the order you dragged and put every finding back in its usual place">Auto order</button></div>
       <ul id="highlights"></ul>
     </div>
   </div>
@@ -421,7 +429,7 @@
   </div></div>
   <div id="help" popover>
     <p><mark>Highlighted</mark> text is a finding. Highlights are not copied.</p>
-    <p><span class="gap">(Red placeholders)</span> are fields still empty. Click one to jump to its field. Click a bullet to open its finding.</p>
+    <p><span class="gap">(Red placeholders)</span> are fields still empty. Click one to jump to its field. Click a bullet to open its finding, or drag it to another place in its group (accounts, possible accounts, Google, personal pages, business pages, fan pages…). Auto order puts everything back.</p>
     <p>Shortcuts: <kbd>Alt+Shift+C</kbd> copies, <kbd>Alt+Shift+←</kbd> <kbd>→</kbd> move between findings, <kbd>Ctrl+K</kbd> links selected words.</p>
   </div>
 </aside>
@@ -471,7 +479,10 @@ const NO_LOGO = new Set(["abn.com", "allthepeople.net", "ask.com", "ask.fm", "be
 const icon = d => DDG_LOGOS.has(d) ? `https://icons.duckduckgo.com/ip3/${encodeURIComponent(d)}.ico` : `https://www.google.com/s2/favicons?domain=${encodeURIComponent(d)}&sz=64`;
 
 /* ---------- finding kinds and fields ---------- */
-const KINDS_SOCIAL = [['account', 'Account'], ['public', 'Public photos / mentions'], ['business', 'Business page']];
+const KINDS_SOCIAL = [['account', 'Account'], ['public', 'Public photos / mentions'], ['business', 'Page']];
+// kinds of page on a social site, in the order their groups sit in the report (business websites come after them)
+const PAGE_TYPES = ['personal page', 'business page', 'fan page', 'band page', 'organizational page'];
+const pageNoun = e => PAGE_TYPES.includes(e.page) ? e.page : 'business page';
 const KINDS_GOOGLE = [['pse', 'Search results'], ['review', 'Google review'], ['business', 'Business website']];
 // Information type for search results: [key, box label, words in the report]
 const INFO = [['personal', 'Personal', 'personal'], ['employment', 'Employment', 'employment related'], ['criminal', 'Criminal', 'criminal related'],
@@ -492,7 +503,7 @@ const FIELDS = {
   possible: [FOUND_BY],
   public: [['noun', 'Media', '', 'select', ['photo', 'video', 'post']], ['plural', 'More than one', '', 'check'],
     ['where', 'Found on (optional)', "his relative's account"], IDS, RH],
-  business: [IDS, ['metrics', 'This page has', '', 'counts'], ['details', 'Last activity (full sentence)', 'The last activity on this page was on November 6, 2023 when the business created a post.', 'area'], RH],
+  business: [['page', 'Page type', '', 'select', PAGE_TYPES], IDS, ['metrics', 'This page has', '', 'counts'], ['details', 'Last activity (full sentence)', 'The last activity on this page was on November 6, 2023 when the business created a post.', 'area'], RH],
   website: [['site', 'Website name', 'Somallybeauty'], IDS, ['details', 'Details (full sentences)', '', 'area'], RH],
   pse: [['sites', 'Sites (separate with commas)', 'Mylife, Radaris', 'rich'], IDS, ['info', 'Information type', '', 'infos'], RH],
   psePossible: [['sites', 'Sites (separate with commas)', 'Everloved', 'rich'], FOUND_BY, ['info', 'Information type', '', 'infos']],
@@ -693,9 +704,9 @@ function bookingText(e) {
 
 function business(e, nth = 1) {
   const web = isGoogle(e), what = web ? 'website' : 'page', where = web ? v(e.site, 'website', e, 'site') : esc(siteName(e.platform));
-  const head = nth > 1 ? `A ${ord(nth)}` : 'A';
-  if (e.possible) return `${head} possible business ${what} on ${where} was found by ${rv(e.ids, 'identifiers', e, 'ids')}. No apparent relevant information regarding the case was found on this possible ${what} at this time.`;
-  let s = `${head} business ${what} on ${where} was identified by ${rv(e.ids, 'identifiers', e, 'ids')}. `;
+  const noun = web ? 'business website' : pageNoun(e), head = nth > 1 ? `A ${ord(nth)}` : e.possible ? 'A' : art(noun);
+  if (e.possible) return `${head} possible ${noun} on ${where} was found by ${rv(e.ids, 'identifiers', e, 'ids')}. No apparent relevant information regarding the case was found on this possible ${what} at this time.`;
+  let s = `${head} ${noun} on ${where} was identified by ${rv(e.ids, 'identifiers', e, 'ids')}. `;
   if (!web) s += countsText(e, 'This page');
   if ((e.details || '').trim()) s += esc(sent(e.details)) + ' ';
   return s + rhOr(e, 'N' + NO('it').slice(1));
@@ -714,15 +725,24 @@ function orderKey(e) {
   const possible = (e.type === 'account' || e.type === 'business') && e.possible;
   if (e.type === 'business') {  // all business pages and websites sit at the bottom, before the summation
     const site = google ? BUILT_IN.length : added ? 1000 + (S.custom.findIndex(x => x[0] === e.platform) >>> 0) : bi;
-    return [possible ? 6 : 5, site, 0, e.seq || 0];
+    return [possible ? 6 : 5, site, 0, e.seq || 0, google ? PAGE_TYPES.length : PAGE_TYPES.indexOf(pageNoun(e))];
   }
   const tier = google ? 2 : added ? (possible ? 4 : 3) : (possible ? 1 : 0);
   const site = google ? 0 : added ? S.custom.findIndex(x => x[0] === e.platform) >>> 0 : bi;
   const kind = google ? (isMatchedSearch(e) ? 0 : e.type === 'pse' ? 1 : 2) : ({ account: 0, public: 1, business: 2 }[e.type] ?? 3);
   return [tier, site, kind, e.seq || 0];
 }
+/* Groups on the sheet: built-in site accounts, their possible accounts, Google, added sites' accounts, their possible
+   accounts, then personal / business / fan / other pages and business websites (matched, then possible).
+   A finding can be dragged to another place inside its own group; e.man keeps that place. */
+const dragGroup = e => { const k = orderKey(e); return e.type === 'business' ? `${k[0]}:${k[4]}` : String(k[0]); };
 function sortEntries(keep = S.entries[S.page]) {
-  S.entries.sort((a, b) => { const x = orderKey(a), y = orderKey(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; });
+  // a finding that changed group loses its old place; a new finding in an arranged group goes to the group's end
+  S.entries.forEach(e => { if (e.man != null && e.manG !== dragGroup(e)) { delete e.man; delete e.manG; } });
+  const arranged = new Set(S.entries.filter(e => e.man != null).map(e => e.manG));
+  S.entries.forEach(e => { const g = dragGroup(e); if (e.man == null && arranged.has(g)) { e.man = 1e6 + (e.seq || 0); e.manG = g; } });
+  const key = e => { const k = orderKey(e); return e.type === 'business' ? [k[0], k[4], e.man ?? 0, k[1], k[2], k[3]] : [k[0], e.man ?? 0, k[1], k[2], k[3]]; };
+  S.entries.sort((a, b) => { const x = key(a), y = key(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; });
   S.page = Math.max(0, S.entries.indexOf(keep));
 }
 const nextSeq = () => Math.max(0, ...S.entries.map(e => e.seq || 0)) + 1;
@@ -743,13 +763,15 @@ function finalBullet() {
   const nRes = f => E.filter(f).reduce((t, e) => t + (e.type === 'pse' ? Math.max(1, richItems(e.sites).length) : 1), 0);
   const pub = E.filter(e => e.type === 'public'), pseM = nRes(isMatchedSearch), pseP = nRes(e => e.type === 'pse' && e.possible);
   const counted = (n, one, many) => n === 1 ? one : `${n} ${many}`;
+  const pageItems = (possible, pre = '') => PAGE_TYPES.map(t => [t, c(e => e.type === 'business' && !isGoogle(e) && !!e.possible === possible && pageNoun(e) === t)])
+    .filter(([, k]) => k).map(([t, k]) => counted(k, `${pre ? 'a ' + pre : art(t).toLowerCase() + ' '}${t}`, `${pre}${t}s`));
   const items = [];
   if (acc) items.push(counted(acc, '1 personal social media profile', 'personal social media profiles'));
-  if (pages) items.push(counted(pages, 'a business page', 'business pages'));
+  if (pages) items.push(...pageItems(false));
   if (sites) items.push(counted(sites, '1 business website', 'business websites'));
   if (pub.length) items.push('public ' + join([...new Set(pub.map(e => (e.noun || 'photo') + 's'))]));
   if (poss) items.push(counted(poss, 'a possible social media account', 'possible social media accounts'));
-  if (possBiz) items.push(counted(possBiz, 'a possible business page', 'possible business pages'));
+  if (possBiz) items.push(...pageItems(true, 'possible '));
   if (pseM) items.push(pseM === 1 ? 'a public search engine result' : 'public search engine results');
   if (pseP) items.push(pseP === 1 ? 'a possible public search engine result' : 'possible public search engine results');
   // "2 personal social media profiles and a Mugshot": records come right after the profiles
@@ -788,15 +810,17 @@ function progFacts() {
 // "business pages on Facebook, a Mugshot, a GoFundMe page, and Google search results"
 function progHave(f, withCounts) {
   const items = [];
-  if (f.pages.length) items.push(withCounts ? (f.pages.length === 1 ? 'a business page' : `${f.pages.length} business pages`)
-    : `${f.pages.length === 1 ? 'a business page' : 'business pages'} on ${uniqSites(f.pages)}`);
+  PAGE_TYPES.forEach(t => {
+    const pg = f.pages.filter(e => pageNoun(e) === t), one = `${art(t).toLowerCase()} ${t}`;
+    if (pg.length) items.push(withCounts ? (pg.length === 1 ? one : `${pg.length} ${t}s`) : `${pg.length === 1 ? one : t + 's'} on ${uniqSites(pg)}`);
+  });
   if (f.webs.length) items.push(f.webs.length === 1 ? 'a business website' : `${withCounts ? f.webs.length + ' ' : ''}business websites`);
   Object.entries(f.recs).forEach(([n, k]) => items.push(k === 1 ? `${art(n).toLowerCase()} ${n}` : `${k} ${n}s`));
   if (f.gfm) items.push(f.gfm === 1 ? 'a GoFundMe page' : `${f.gfm} GoFundMe pages`);
   if (f.google) items.push(f.google === 1 ? 'a Google search result' : 'Google search results');
   return items;
 }
-const asWellAs = items => items.length === 2 && /business/.test(items[0]) ? `${items[0]}, as well as ${items[1]}` : join(items);
+const asWellAs = items => items.length === 2 && /business| page/.test(items[0]) ? `${items[0]}, as well as ${items[1]}` : join(items);
 // relevant information typed on the findings, in bold
 function progRH() {
   const rh = S.entries.filter(hasRH);
@@ -881,7 +905,7 @@ function highlights() {
     if (e.type === 'account' && e.possible) { seenP[e.platform] = (seenP[e.platform] || 0) + 1; out.push(li(i, possibleAccount(e, seenP[e.platform]))); }
     else if (e.type === 'account') { seen[e.platform] = (seen[e.platform] || 0) + 1; out.push(li(i, account(e, seen[e.platform]))); }
     else if (e.type === 'public') out.push(li(i, publicMedia(e)));
-    else if (e.type === 'business') { const k = (e.possible ? 'P:' : '') + (isGoogle(e) ? 'web' : e.platform); seenB[k] = (seenB[k] || 0) + 1; out.push(li(i, business(e, seenB[k]))); }
+    else if (e.type === 'business') { const k = (e.possible ? 'P:' : '') + (isGoogle(e) ? 'web' : e.platform + ':' + pageNoun(e)); seenB[k] = (seenB[k] || 0) + 1; out.push(li(i, business(e, seenB[k]))); }
     else if (e.type === 'record') out.push(li(i, record(e)));
     else if (!isMatchedSearch(e)) out.push(li(i, pse(e)));
     else {
@@ -914,6 +938,8 @@ function renderPreview() {
   $('sheetTitle').textContent = `Report Highlights (${S.report})`;
   $('highlights').innerHTML = highlights().join('') + `<li class="final">${finalBullet()}</li>`;
   $('highlights').querySelectorAll(`[data-entry="${S.page}"]`).forEach(el => el.classList.add('current'));
+  $('highlights').querySelectorAll('[data-entry]').forEach(el => { el.draggable = true; });
+  $('autoOrder').hidden = !S.entries.some(e => e.man != null);
 }
 
 const gapRefs = () => [...$('highlights').querySelectorAll('.gap')].map(g => g.dataset.go || '');
@@ -1063,7 +1089,7 @@ function fieldHTML(e, [k, label, ph, kind, opts]) {
   if (kind === 'check') return `<label class="check"><input type="checkbox" id="${id}" data-f="${k}" ${e[k] ? 'checked' : ''}> ${label}</label>`;
   const req = REQUIRED.has(k) ? '<span class="req">Required</span>' : '';
   let input;
-  if (kind === 'select') input = `<select id="${id}" data-f="${k}">${opts.map(o => `<option ${e[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+  if (kind === 'select') input = `<select id="${id}" data-f="${k}">${opts.map(o => `<option ${(e[k] ?? (k === 'page' ? 'business page' : undefined)) === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
   else if (kind === 'area') input = `<textarea id="${id}" data-f="${k}" placeholder="${esc(ph ? 'e.g. ' + ph : '')}">${val}</textarea>`;
   else input = `<input type="text" id="${id}" data-f="${k}" value="${val}" placeholder="${esc(ph ? 'e.g. ' + ph : '')}">`;
   return `<div class="field"><label for="${id}">${label}${req}</label>${input}</div>`;
@@ -1081,7 +1107,7 @@ function fieldsHTML(e, fs) {
 // Chubbs format: accounts and business pages on every site but Google get a URL box, after Identified by
 const hasUrlLine = e => S.chubbs && !isProg() && !isGoogle(e) && (e.type === 'account' || e.type === 'business');
 const URL_FIELD = ['url', 'URL', 'https://www.facebook.com/john.arce.37'];
-const PROG_KEYS = new Set(['ids', 'rh', 'noun', 'plural', 'sites', 'site']);
+const PROG_KEYS = new Set(['ids', 'rh', 'noun', 'plural', 'sites', 'site', 'page']);
 function fieldsFor(e) {
   const fs = isProg() ? baseFields({ ...e, possible: false }).filter(f => PROG_KEYS.has(f[0])) : baseFields(e);
   if (!hasUrlLine(e)) return fs;
@@ -1378,6 +1404,55 @@ $('form').addEventListener('click', ev => {
   }
   else if (b.dataset.delrel) { S.rels.splice(+b.dataset.delrel, 1); renderRels(); update(); }
 });
+/* drag a finding on the sheet to another place in its group */
+let drag = null;
+const dropMarks = () => $('highlights').querySelectorAll('.drop-before, .drop-after, .dragging, .no-drop').forEach(el => el.classList.remove('drop-before', 'drop-after', 'dragging', 'no-drop'));
+$('highlights').addEventListener('dragstart', ev => {
+  const item = ev.target.closest?.('[data-entry]');
+  if (!item) return ev.preventDefault();
+  const i = +item.dataset.entry, e = S.entries[i];
+  drag = { e, g: dragGroup(e) };
+  ev.dataTransfer.effectAllowed = 'move';
+  ev.dataTransfer.setData('text/plain', '');
+  requestAnimationFrame(() => $('highlights').querySelectorAll('[data-entry]').forEach(el => {
+    const o = S.entries[+el.dataset.entry];
+    el.classList.toggle('dragging', o === e); el.classList.toggle('no-drop', dragGroup(o) !== drag.g);
+  }));
+});
+// the place the finding would land: before or after the finding under the pointer (a URL bullet counts as its finding)
+function dropAt(ev) {
+  const t = ev.target.closest?.('[data-entry]');
+  if (!drag || !t) return null;
+  const o = S.entries[+t.dataset.entry];
+  if (o === drag.e || dragGroup(o) !== drag.g) return null;
+  const els = [...$('highlights').querySelectorAll(`[data-entry="${t.dataset.entry}"]`)].filter(x => !x.querySelector('[data-entry]'));
+  const top = els[0].getBoundingClientRect().top, bottom = els.at(-1).getBoundingClientRect().bottom;
+  return { o, after: ev.clientY > (top + bottom) / 2, first: els[0], last: els.at(-1) };
+}
+$('highlights').addEventListener('dragover', ev => {
+  const d = dropAt(ev);
+  $('highlights').querySelectorAll('.drop-before, .drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after'));
+  if (!d) return;
+  ev.preventDefault(); ev.dataTransfer.dropEffect = 'move';
+  (d.after ? d.last : d.first).classList.add(d.after ? 'drop-after' : 'drop-before');
+});
+$('highlights').addEventListener('drop', ev => {
+  const d = dropAt(ev);
+  dropMarks();
+  if (!d) return;
+  ev.preventDefault();
+  const group = S.entries.filter(e => dragGroup(e) === drag.g && e !== drag.e);
+  group.splice(group.indexOf(d.o) + (d.after ? 1 : 0), 0, drag.e);
+  group.forEach((e, k) => { e.man = k; e.manG = drag.g; });
+  const moved = drag.e; drag = null;
+  sortEntries(moved); renderSites(); renderCard(); update();
+  $('status').textContent = 'Moved. Auto order puts everything back in its usual place.';
+});
+$('highlights').addEventListener('dragend', () => { drag = null; dropMarks(); });
+$('autoOrder').addEventListener('click', () => {
+  S.entries.forEach(e => { delete e.man; delete e.manG; });
+  sortEntries(); renderSites(); renderCard(); update();
+});
 $('highlights').addEventListener('click', ev => {
   const g = ev.target.closest('.gap[data-go]');
   if (g) return goTo(g.dataset.go);
@@ -1488,7 +1563,7 @@ async function copyReport() {
     li.prepend(lead);
     [lead, ...ps].forEach((p, j, all) => { p.style.cssText = `margin:0 0 ${j === all.length - 1 ? after : '11pt'};mso-margin-top-alt:0;mso-margin-bottom-alt:${j === all.length - 1 ? after : '11pt'}`; });
   });
-  n.querySelectorAll('[class], [data-go], [data-entry]').forEach(el => { el.removeAttribute('class'); el.removeAttribute('data-go'); el.removeAttribute('data-entry'); });
+  n.querySelectorAll('[class], [data-go], [data-entry], [draggable]').forEach(el => { el.removeAttribute('class'); el.removeAttribute('data-go'); el.removeAttribute('data-entry'); el.removeAttribute('draggable'); });
   n.querySelectorAll('li:last-child > p').forEach(p => { p.innerHTML = `<b>${p.innerHTML}</b>`; });
   n.removeAttribute('id'); n.style.cssText = 'font-family:Arial;font-size:11pt';
   const text = [...$('highlights').children].map((li, k) => (k ? (li.dataset.url ? '\n' : '\n\n') : '') + '• ' + li.innerText.replace(/\n{2,}/g, '\n\n')).join('');
@@ -1551,12 +1626,14 @@ function ntEntry(n, caseId) {
   let type;
   if (recordNoun(platform)) type = 'record';
   else if (platform === 'Google') type = /review/i.test(finding) ? 'review' : /business|website/i.test(finding) ? 'business' : 'pse';
+  else if (isGoFundMe({ platform })) type = 'account';
   else if (/business|page\b|website/i.test(finding)) type = 'business';
   else if (/^public\b/i.test(finding)) type = 'public';
   else type = 'account';
   const e = { platform, type, possible: (type === 'account' || type === 'pse' || type === 'business') && possible,
     hasRH: false, nt: `${caseId || ''}:${n.networkId || n.url || platform}` };
   if (type === 'pse') e.infos = ['personal'];
+  if (type === 'business' && platform !== 'Google') { const t = PAGE_TYPES.find(t => new RegExp('\\b' + t.split(' ')[0].slice(0, 7), 'i').test(finding)); if (t && t !== 'business page') e.page = t; }
   if (type === 'public') {
     e.noun = /video|reel/i.test(finding) && !/photo|picture|image/i.test(finding) ? 'video' : /post/i.test(finding) && !/photo|picture|image/i.test(finding) ? 'post' : 'photo';
     e.plural = /\b(posts|photos|pictures|images|videos|reels)\b/i.test(line);
