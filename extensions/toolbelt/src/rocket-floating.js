@@ -48,10 +48,33 @@
     }
   }
 
-  function grabAndRedirect() {
-    const id = document.querySelector("[data-profile-card-id]")
+  // RocketReach has an old and a new person-page layout: try the old
+  // selectors first, then the new ones.
+  const NEW_UI_NAME_PARTS = "#app > main > div > div:nth-of-type(4) > div:nth-of-type(5) > div > div:nth-of-type(1) > div:nth-of-type(2) > div > div:nth-of-type(2) > div > span:nth-of-type(1) > span:nth-of-type(n)";
+  const NEW_UI_CARDS = "#app > main > div > div:nth-of-type(4) > div:nth-of-type(4) > ul > li";
+
+  function findProfileCardId() {
+    const oldUi = document.querySelector("[data-profile-card-id]")
       ?.getAttribute("data-profile-card-id")?.trim();
-    const slug = document.getElementById("profile-name")?.innerText
+    if (oldUi) return oldUi;
+    for (const li of document.querySelectorAll(NEW_UI_CARDS)) {
+      const el = li.hasAttribute("data-profile-card-id") ? li : li.querySelector("[data-profile-card-id]");
+      const id = el?.getAttribute("data-profile-card-id")?.trim();
+      if (id) return id;
+    }
+    return "";
+  }
+
+  function findProfileName() {
+    const oldUi = document.getElementById("profile-name")?.innerText?.trim();
+    if (oldUi) return oldUi;
+    return Array.from(document.querySelectorAll(NEW_UI_NAME_PARTS), (span) => span.innerText.trim())
+      .filter(Boolean).join(" ");
+  }
+
+  function grabAndRedirect() {
+    const id = findProfileCardId();
+    const slug = findProfileName()
       .toLowerCase().replace(/[^a-z0-9\s]/g, "").trim().replace(/\s+/g, "-");
     if (!id || !slug) throw new Error("Could not find a RocketReach profile card.");
 
