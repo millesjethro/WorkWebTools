@@ -725,7 +725,9 @@ function finalBullet() {
   const acc = c(e => e.type === 'account' && !e.possible), poss = c(e => e.type === 'account' && e.possible);
   const pages = c(e => e.type === 'business' && !isGoogle(e) && !e.possible), sites = c(e => e.type === 'business' && isGoogle(e) && !e.possible);
   const possBiz = c(e => e.type === 'business' && e.possible);
-  const pub = E.filter(e => e.type === 'public'), pseM = c(isMatchedSearch), pseP = c(e => e.type === 'pse' && e.possible);
+  // search results count by site: one Google finding listing 3 sites is still "results"
+  const nRes = f => E.filter(f).reduce((t, e) => t + (e.type === 'pse' ? Math.max(1, richItems(e.sites).length) : 1), 0);
+  const pub = E.filter(e => e.type === 'public'), pseM = nRes(isMatchedSearch), pseP = nRes(e => e.type === 'pse' && e.possible);
   const counted = (n, one, many) => n === 1 ? one : `${n} ${many}`;
   const items = [];
   if (acc) items.push(counted(acc, '1 personal social media profile', 'personal social media profiles'));
@@ -1759,6 +1761,10 @@ window.postMessage({ type: 'network-transfer:request' }, location.origin === 'nu
       && pr[1] === "Searches for the party's family members were also conducted and 1 was identified: John Smith (Facebook). This account was thoroughly investigated and no apparent relevant information regarding the case was found on it at this time."
       && pr[2] === 'In summation, 1 personal social media account and Google search results were identified for the party. After a thorough investigation, no apparent relevant information regarding the case was found at this time.', 'progressive template');
     S = keep2; }
+  { const keep3 = S; S = { ...structuredClone(BLANK), pron: 'he', entries: [{ platform: 'Google', type: 'pse', sites: 'Mylife, Radaris', ids: 'name', seq: 1 }] };
+    console.assert(strip(finalBullet()).includes('identified on public search engine results'), 'one Google, two sites: results');
+    S.entries[0].sites = 'Mylife'; console.assert(strip(finalBullet()).includes('identified on a public search engine result'), 'one Google, one site: a result');
+    S = keep3; }
   console.assert(describe(3, 0) === '3 empty' && describe(1, 2) === "1 empty, 2 URLs won't link" && describe(0, 1) === "1 URL won't link", 'status wording');
   S = keep;
 })();
