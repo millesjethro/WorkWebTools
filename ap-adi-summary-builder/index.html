@@ -464,7 +464,8 @@ const FOUND_BY = ['ids', 'Found by', 'first and last name and location', 'rich']
 const RH = ['rh', '', '', 'rh'];
 const FIELDS = {
   account: [IDS, ['metrics', 'This account has', '', 'counts'], ['demo', 'Other Information', '', 'demo'],
-    ['date', 'Last active on', 'April 20, 2020', 'half'], ['activity', 'When the subject…', 'posted a photo', 'half'], RH,
+    ['date', 'Last active on', 'April 20, 2020', 'half'], ['activity', 'When the subject…', 'posted a photo', 'half'],
+    ['inactive', 'The account was inactive (used when Last active on is empty)', '', 'check'], ['private', 'The account was set to private', '', 'check'], RH,
     ['pubNoun', 'Public media of the subject also found', 'photos and videos'], ['pubIds', 'Public media identified by', 'facial match', 'rich'],
     ['shared', 'Shared account', '', 'check']],
   possible: [FOUND_BY],
@@ -618,7 +619,10 @@ function account(e, nth) {
   let s = `${nth > 1 ? `A ${ord(nth)}` : art(p)} ${esc(p)} account was identified by ${rv(e.ids, 'identifiers', e, 'ids')}. `;
   s += countsText(e, 'This account');
   s += aboutText(e);
-  s += `The account was last active on ${v(e.date, 'date', e, 'date')}${(e.activity || '').trim() ? ` when the subject ${esc(clause(e.activity))}` : ''}. `;
+  if (e.private) s += 'The account was set to private. ';
+  if ((e.date || '').trim() || !(e.inactive || e.private))
+    s += `The account was last active on ${v(e.date, 'date', e, 'date')}${(e.activity || '').trim() ? ` when the subject ${esc(clause(e.activity))}` : ''}. `;
+  else if (e.inactive) s += 'The account was inactive. ';
   if (pub) s += `In addition, public ${v(e.pubNoun, 'photos/videos/posts', e, 'pubNoun')} of the subject were also identified. These were identified by ${rv(e.pubIds, 'identifiers', e, 'pubIds')}. `;
   s += rhOr(e, 'N' + NO(pub ? 'them' : 'this account').slice(1));
   return s + (e.shared ? ' (Shared Account)' : '');
@@ -762,7 +766,7 @@ function highlights() {
       out.push(parts.length === 1 ? li(start, parts[0])
         : `<li>Public search engine results were identified by ${parts.length} sets of identifiers:` + parts.map((p, k) => `<p data-entry="${start + k}">${p}</p>`).join('') + '</li>');
     }
-    if (hasUrlLine(E[i])) out.push(urlLine(E[i], i));
+    if (hasUrlLine(E[i]) && out.at(-1).startsWith(`<li data-entry="${i}">`)) out[out.length - 1] = out.at(-1).replace(/<\/li>$/, urlLine(E[i]) + '</li>');
   }
   return out;
 }
@@ -955,9 +959,10 @@ function fieldsFor(e) {
   const at = fs.findIndex(f => f[0] === 'ids') + 1;
   return [...fs.slice(0, at), URL_FIELD, ...fs.slice(at)];
 }
-function urlLine(e, i) {
+// on the next line of the same bullet, like Shift+Enter
+function urlLine(e) {
   const u = normUrl(e.url || '');
-  return `<li data-entry="${i}" data-url="1">URL: ${!u ? gap('URL', at(e, 'url')) : goodUrl(u) ? `<a href="${esc(u)}">${esc(u)}</a>` : esc(u)}</li>`;
+  return `<br>URL: ${!u ? gap('URL', at(e, 'url')) : goodUrl(u) ? `<a href="${esc(u)}">${esc(u)}</a>` : esc(u)}`;
 }
 function baseFields(e) {
   if (e.type === 'account') return e.possible ? FIELDS.possible : FIELDS.account;
@@ -1339,11 +1344,10 @@ $('undoClear').addEventListener('click', () => {
 async function copyReport() {
   const n = $('highlights').cloneNode(true);
   n.querySelectorAll('mark').forEach(m => m.replaceWith(...m.childNodes));
-  // A blank line after every bullet (Word and Docs keep paragraph spacing), except that a Chubbs
-  // "URL:" bullet sits right under its finding.
+  // A blank line after every bullet (Word and Docs keep paragraph spacing).
   const lis = [...n.children];
   lis.forEach((li, k) => {
-    const after = k < lis.length - 1 && !lis[k + 1].dataset.url ? '11pt' : '0';
+    const after = k < lis.length - 1 ? '11pt' : '0';
     const ps = [...li.querySelectorAll('p')], lead = document.createElement('p');
     while (li.firstChild && li.firstChild.nodeName !== 'P') lead.appendChild(li.firstChild);
     li.prepend(lead);
@@ -1352,7 +1356,7 @@ async function copyReport() {
   n.querySelectorAll('[class], [data-go], [data-entry]').forEach(el => { el.removeAttribute('class'); el.removeAttribute('data-go'); el.removeAttribute('data-entry'); });
   n.querySelectorAll('li:last-child > p').forEach(p => { p.innerHTML = `<b>${p.innerHTML}</b>`; });
   n.removeAttribute('id'); n.style.cssText = 'font-family:Arial;font-size:11pt';
-  const text = [...$('highlights').children].map((li, k) => (k && !li.dataset.url ? '\n\n' : k ? '\n' : '') + '• ' + li.innerText.replace(/\n+/g, '\n\n')).join('');
+  const text = [...$('highlights').children].map(li => '• ' + li.innerText.replace(/\n{2,}/g, '\n\n')).join('\n\n');
   ui.warn = false;
   try {
     await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([n.outerHTML], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
@@ -1641,9 +1645,13 @@ window.postMessage({ type: 'network-transfer:request' }, location.origin === 'nu
   S.entries = [{ platform: 'Facebook', type: 'account', ids: 'name', url: 'facebook.com/john.arce.37', seq: 1 }, { platform: 'Snapchat', type: 'account', possible: true, ids: 'name', seq: 2 },
     { platform: 'Google', type: 'pse', sites: 'Mylife', ids: 'name', seq: 3 }];
   const ch = highlights().slice(2).map(strip);
-  console.assert(ch[1] === 'URL: https://facebook.com/john.arce.37' && ch[3] === 'URL: (URL)' && ch.length === 5 && fieldsFor(S.entries[0])[1][0] === 'url' && !fieldsFor(S.entries[2]).some(f => f[0] === 'url'), 'chubbs URL lines');
+  console.assert(ch[0].endsWith('at this time.URL: https://facebook.com/john.arce.37') && ch[1].endsWith('URL: (URL)') && ch.length === 3 && fieldsFor(S.entries[0])[1][0] === 'url' && !fieldsFor(S.entries[2]).some(f => f[0] === 'url'), 'chubbs URL lines');
+  const ac = o => strip(account({ platform: 'Facebook', type: 'account', ids: 'name', ...o }, 1));
+  console.assert(ac({ inactive: true }).includes('This account was') || ac({ inactive: true }).includes('The account was inactive. No apparent'), 'inactive');
+  console.assert(ac({ private: true }).includes('The account was set to private. No apparent') && ac({ private: true, date: 'May 1, 2020' }).includes('set to private. The account was last active on May 1, 2020.')
+    && ac({ inactive: true, date: 'May 1, 2020' }).includes('last active on May 1, 2020') && !ac({ inactive: true, date: 'May 1, 2020' }).includes('inactive') && ac({}).includes('last active on (date)'), 'private / date wins');
   S.chubbs = false;
-  console.assert(highlights().length === 5, 'no URL lines without chubbs');
+  console.assert(!highlights().join('').includes('URL:'), 'no URL lines without chubbs');
   console.assert(describe(3, 0) === '3 empty' && describe(1, 2) === "1 empty, 2 URLs won't link" && describe(0, 1) === "1 URL won't link", 'status wording');
   S = keep;
 })();
