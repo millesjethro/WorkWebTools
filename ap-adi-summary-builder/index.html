@@ -390,6 +390,16 @@
     </div>
     <div class="field" id="finalRHWrap"><label for="finalRH">What was found</label>
       <textarea id="finalRH" data-k="finalRH" placeholder="e.g. photos about the subject's injury were found, along with photos of the subject's physical activities after the reported date of injury"></textarea></div>
+    <div id="progNotFound" hidden style="margin-top:22px">
+      <span class="label">Not found (Progressive)</span>
+      <div class="row2">
+        <div class="field"><label for="progDate">Party's accident on</label>
+          <input type="text" id="progDate" data-k="progDate" placeholder="e.g. 04/07/2025"></div>
+        <div class="field"><label for="progOther" id="progOtherLabel">Social media posts pertaining to his/her…</label>
+          <input type="text" id="progOther" data-k="progOther" placeholder="e.g. injuries, interests, and hobbies"></div>
+      </div>
+      <p class="note">Leave both empty to use the usual "no apparent relevant information regarding the case" wording.</p>
+    </div>
   </section>
 </main>
 
@@ -493,7 +503,7 @@ const MORE = new Set(['pubNoun', 'pubIds', 'shared']); // rarely used account fi
 const REQUIRED = new Set(['ids', 'sites', 'info', 'site']);   // the fields that leave a (gap) when empty
 
 /* ---------- state ---------- */
-const BLANK = { report: 'Analyst Plus', pron: '', hasRel: true, chubbs: false, rels: [{ name: '', url: '' }],
+const BLANK = { progDate: '', progOther: '', report: 'Analyst Plus', pron: '', hasRel: true, chubbs: false, rels: [{ name: '', url: '' }],
   relHasRH: false, relRH: '', custom: [], entries: [], page: 0, finalHasRH: false, finalRH: '' };
 const KEY = 'apdi-summary-builder-v2', UNDO_KEY = KEY + '-undo';
 let S, saved = {};
@@ -828,10 +838,20 @@ function progFamily() {
     : `<b>${these} thoroughly investigated and ${S.relRH.trim() ? `<mark>${esc(clause(S.relRH))}.</mark>` : gap('what was found', 'relRH') + '.'}</b>`;
   return `${head}: ${join(names)}. ${tail}`;
 }
+// what was not found: the party's accident date and the other things asked about
+function progNotFound() {
+  const d = clause(S.progDate || ''), o = clause(S.progOther || '');
+  const his = S.pron === 'she' ? 'her' : S.pron === 'he' ? 'his' : gap('his/her', 'gender');
+  if (d && o) return `no apparent relevant information regarding the party’s accident on ${esc(d)} was found at this time, nor were any social media posts pertaining to ${his} ${esc(o)}.`;
+  if (d) return `no apparent relevant information regarding the party’s accident on ${esc(d)} was found at this time.`;
+  if (o) return `no apparent relevant information regarding the party’s ${esc(o)} was found at this time.`;
+  return '';
+}
 function progFinal() {
-  const f = progFacts(), have = progHave(f, true), n = f.acc.length;
-  const rh = !S.finalHasRH ? 'no apparent relevant information regarding the case was found at this time.'
-    : S.finalRH.trim() ? `<mark>${esc(clause(S.finalRH))}.</mark>` : gap('what was found', 'finalRH') + '.';
+  const f = progFacts(), have = progHave(f, true), n = f.acc.length, nf = progNotFound();
+  const found = S.finalRH.trim() ? `<mark>${esc(clause(S.finalRH))}</mark>` : gap('what was found', 'finalRH');
+  const rh = S.finalHasRH ? (nf ? `${found}; however, ${nf}` : `${found}.`)
+    : nf || 'no apparent relevant information regarding the case was found at this time.';
   let s;
   if (!n) {
     s = 'In summation, the party did not appear to have any forms of personal social media';
@@ -1141,6 +1161,8 @@ function syncTop() {
   set('relHas', S.relHasRH ? '1' : ''); set('finalHas', S.finalHasRH ? '1' : '');
   $('relRH').value = S.relRH; $('finalRH').value = S.finalRH;
   $('finalRHWrap').hidden = !S.finalHasRH;
+  $('progNotFound').hidden = !isProg(); $('progDate').value = S.progDate || ''; $('progOther').value = S.progOther || '';
+  $('progOtherLabel').textContent = `Social media posts pertaining to ${S.pron === 'she' ? 'her' : S.pron === 'he' ? 'his' : 'his/her'}…`;
 }
 
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
@@ -1185,7 +1207,7 @@ $('form').addEventListener('change', ev => {
     if (bad) t.setAttribute('aria-invalid', 'true'); else t.removeAttribute('aria-invalid');
     if (bad && !hint) t.insertAdjacentHTML('afterend', urlHint(fixed)); else if (!bad) hint?.remove();
   } else if (t.name === 'report') { S.report = t.value; if (isProg()) S.chubbs = false; syncTop(); renderCard(); }
-  else if (t.name === 'gender') S.pron = t.value;
+  else if (t.name === 'gender') { S.pron = t.value; syncTop(); }
   else if (t.name === 'hasRel') { S.hasRel = !!t.value; renderRels(); }
   else if (t.name === 'chubbs') { S.chubbs = !!t.value; renderCard(); }  // Chubbs adds a URL line under each account
   else if (t.name === 'relHas') { S.relHasRH = !!t.value; renderRels(); if (S.relHasRH) $('relRH').focus(); }
@@ -1770,6 +1792,13 @@ window.postMessage({ type: 'network-transfer:request' }, location.origin === 'nu
       && pr[2] === 'In summation, 1 personal social media account and Google search results were identified for the party. After a thorough investigation, no apparent relevant information regarding the case was found at this time.', 'progressive template');
     S.entries[1].sites = 'Mylife, Radaris'; console.assert(strip(finalBullet()).includes('account and Google search results were'), 'progressive: results');
     S.entries[1].sites = 'Google'; console.assert(strip(finalBullet()).includes('account and a Google search result were') && strip(highlights()[0]).endsWith('found to have a Google search result.'), 'progressive: one result');
+    S.pron = 'he'; S.finalHasRH = true; S.finalRH = "information regarding the party's activities from June of 2025 through December of 2025 was found"; S.progDate = '04/07/2025'; S.progOther = 'injuries, interests, and hobbies';
+    console.assert(strip(finalBullet()).endsWith("After a thorough investigation, information regarding the party's activities from June of 2025 through December of 2025 was found; however, no apparent relevant information regarding the party’s accident on 04/07/2025 was found at this time, nor were any social media posts pertaining to his injuries, interests, and hobbies."), 'prog: finding + both');
+    S.progOther = ''; console.assert(strip(finalBullet()).endsWith('was found; however, no apparent relevant information regarding the party’s accident on 04/07/2025 was found at this time.'), 'prog: finding + date');
+    S.progDate = ''; S.progOther = 'injuries'; console.assert(strip(finalBullet()).endsWith('was found; however, no apparent relevant information regarding the party’s injuries was found at this time.'), 'prog: finding + other');
+    S.progOther = ''; console.assert(strip(finalBullet()).endsWith('December of 2025 was found.'), 'prog: finding only');
+    S.finalHasRH = false; S.progDate = '07/10/2026'; S.progOther = '2005 Thor Transport Toy Hauler';
+    console.assert(strip(finalBullet()).endsWith('After a thorough investigation, no apparent relevant information regarding the party’s accident on 07/10/2026 was found at this time, nor were any social media posts pertaining to his 2005 Thor Transport Toy Hauler.'), 'prog: no finding');
     S = keep2; }
   { const keep3 = S; S = { ...structuredClone(BLANK), pron: 'he', entries: [{ platform: 'Google', type: 'pse', sites: 'Mylife, Radaris', ids: 'name', seq: 1 }] };
     console.assert(strip(finalBullet()).includes('identified on public search engine results'), 'one Google, two sites: results');
