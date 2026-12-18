@@ -511,6 +511,10 @@ const FIELDS = {
   review: [IDS, RH],
   record: [IDS, ['arrest', 'Arrest details', '', 'arrest'], RH],
 };
+// YouTube accounts also take the date the channel was joined, right after the counts
+const JOINED = ['joined', 'Joined YouTube on', 'March of 2013'];
+const YT_ACCOUNT = (() => { const i = FIELDS.account.findIndex(f => f[0] === 'metrics') + 1; return [...FIELDS.account.slice(0, i), JOINED, ...FIELDS.account.slice(i)]; })();
+const isYouTube = e => /^youtube$/i.test((e.platform || '').trim());
 const MORE = new Set(['pubNoun', 'pubIds', 'shared']); // rarely used account fields, folded away
 const REQUIRED = new Set(['ids', 'sites', 'info', 'site']);   // the fields that leave a (gap) when empty
 
@@ -651,6 +655,7 @@ function account(e, nth) {
   const p = siteName(e.platform), pub = (e.pubNoun || richText(e.pubIds)).trim();
   let s = `${nth > 1 ? `A ${ord(nth)}` : art(p)} ${esc(p)} account was identified by ${rv(e.ids, 'identifiers', e, 'ids')}. `;
   s += countsText(e, 'This account');
+  if (isYouTube(e) && (e.joined || '').trim()) s += `It is stated that the subject joined YouTube on ${esc(clause(e.joined))}. `;
   s += aboutText(e);
   if (e.private) s += 'The account was set to private. ';
   // no last active date means the account is inactive
@@ -1121,7 +1126,7 @@ function urlLine(e, i) {
   return `<li data-entry="${i}" data-url="1">URL: ${!u ? gap('URL', at(e, 'url')) : esc(u)}</li>`;
 }
 function baseFields(e) {
-  if (e.type === 'account') return e.possible ? FIELDS.possible : FIELDS.account;
+  if (e.type === 'account') return e.possible ? FIELDS.possible : isYouTube(e) ? YT_ACCOUNT : FIELDS.account;
   if (e.type === 'pse') return e.possible ? FIELDS.psePossible : FIELDS.pse;
   if (e.type === 'business' && e.possible) return isGoogle(e) ? [['site', 'Website name', 'Somallybeauty'], FOUND_BY] : FIELDS.possible;
   if (e.type === 'business' && isGoogle(e)) return FIELDS.website;
@@ -1785,6 +1790,13 @@ window.postMessage({ type: 'network-transfer:request' }, location.origin === 'nu
   console.assert(strip(highlights()[2]).includes('No apparent relevant information regarding the case was found on this account'), 'no finding');
   S.entries[0].hasRH = true;
   console.assert(highlights()[2].includes('data-go="0:rh"'), 'finding without text is a gap');
+  S.entries = [{ platform: 'YouTube', type: 'account', ids: 'first and last name', joined: 'March of 2013', date: 'September 11, 2020',
+    metrics: [{ name: 'videos', n: '21' }, { name: 'subscribers', n: '1.69k' }] }];
+  console.assert(strip(highlights()[2]).includes('This account has 21 videos and 1.69k subscribers. It is stated that the subject joined YouTube on March of 2013. The account was last active'), 'yt joined after counts');
+  S.entries[0].metrics = [];
+  console.assert(strip(highlights()[2]).includes('first and last name. It is stated that the subject joined YouTube on March of 2013. The account was'), 'yt joined after ids');
+  S.entries[0].platform = 'Facebook';
+  console.assert(!strip(highlights()[2]).includes('joined YouTube'), 'joined only on YouTube');
   console.assert(cleanRich('date of birth as seen on <a href="https://fb.com/p/1" onclick="x()">this post</a><img src=x onerror="bad()">') ===
     'date of birth as seen on <a href="https://fb.com/p/1">this post</a>', 'cleanRich keeps only text and safe links');
   console.assert(!cleanRich('<a href="javascript:alert(1)">x</a>').includes('<a'), 'unsafe link dropped');
