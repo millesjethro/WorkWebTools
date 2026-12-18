@@ -1393,6 +1393,23 @@ function ntEntry(n, caseId) {
   if (richText(ids)) e.ids = cleanRich(ids);
   return e;
 }
+// Google only: each "Match found by" / "Possible match found by" line in its summary is its own
+// Google finding, with the site names listed under that line as its Sites.
+function ntEntries(n, caseId) {
+  const e = ntEntry(n, caseId);
+  if (!e) return [];
+  const ms = (n.matches || []).filter(m => m && (m.identifiers || m.identifiersHtml || (m.sites || []).length));
+  if (e.platform !== 'Google' || e.type !== 'pse' || !ms.length) return [e];
+  const lead = /^\s*(possible\s+)?match\s+found\s+by\s+/i;
+  return ms.map((m, i) => {
+    const g = { ...e, infos: ['personal'], possible: !!m.possible, nt: `${e.nt}:${i}` };
+    const ids = (m.identifiersHtml || esc(m.identifiers || '')).replace(lead, '').replace(/\s*\.\s*$/, '');
+    if (richText(ids)) g.ids = cleanRich(ids); else delete g.ids;
+    const sites = (m.sites || []).map(x => cleanRich(x.html || esc(x.text || '')).replace(/[\s,]+$/, '')).filter(richText);
+    if (sites.length) g.sites = sites.join(', ');
+    return g;
+  });
+}
 // accepts the extension's message, one "Copy as JSON" object, or a saved scans map
 function ntScans(data) {
   const list = Array.isArray(data) ? data : data && Array.isArray(data.networks) ? [data] : data && typeof data === 'object' ? Object.values(data) : [];
@@ -1413,16 +1430,18 @@ function ntPreview() {
   const scan = ntCurrent(), list = $('ntList');
   if (!scan) { list.innerHTML = ''; $('ntFill').disabled = true; return; }
   const have = new Set(S.entries.map(e => e.nt).filter(Boolean));
-  const rows = scan.networks.map(n => ({ n, e: ntEntry(n, scan.caseId) })).filter(r => r.e);
-  list.innerHTML = rows.map(({ n, e }) => `<li class="${have.has(e.nt) ? 'old' : ''}"><b>${esc(n.network || n.label || e.platform)}</b>` +
-    `<span>${esc(kindLabel(e))}${e.ids ? '' : ' · <i>no identifiers yet</i>'}</span>` +
-    `<small>${have.has(e.nt) ? 'already filled' : esc(n.matchStatus || n.status || '')}</small></li>`).join('') ||
+  const count = {};
+  const rows = scan.networks.flatMap(n => ntEntries(n, scan.caseId).map(e => ({ n, e })));
+  list.innerHTML = rows.map(({ n, e }) => { const c = count[e.platform] = (count[e.platform] || 0) + 1;
+    return `<li class="${have.has(e.nt) ? 'old' : ''}"><b>${esc(e.platform === 'Google' ? (c > 1 ? `Google #${c}` : 'Google') : n.network || n.label || e.platform)}</b>` +
+    `<span>${esc(kindLabel(e))}${e.sites ? ' · ' + esc(richText(e.sites)) : ''}${e.ids ? '' : ' · <i>no identifiers yet</i>'}</span>` +
+    `<small>${have.has(e.nt) ? 'already filled' : e.platform === 'Google' ? (e.possible ? 'Possible Match' : 'Match') : esc(n.matchStatus || n.status || '')}</small></li>`; }).join('') ||
     '<li>No Match or Possible Match networks in this case.</li>';
   $('ntFill').disabled = !rows.some(r => !have.has(r.e.nt));
 }
 function ntFill(scan) {
   const have = new Set(S.entries.map(e => e.nt).filter(Boolean));
-  const add = scan.networks.map(n => ntEntry(n, scan.caseId)).filter(e => e && !have.has(e.nt));
+  const add = scan.networks.flatMap(n => ntEntries(n, scan.caseId)).filter(e => !have.has(e.nt));
   if (!add.length) return;
   keepUndo(); ui.removed = [];
   for (const e of add) {
