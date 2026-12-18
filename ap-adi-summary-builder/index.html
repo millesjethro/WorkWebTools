@@ -398,7 +398,7 @@
         <div class="field"><label for="progOther" id="progOtherLabel">Social media posts pertaining to his/her…</label>
           <input type="text" id="progOther" data-k="progOther" placeholder="e.g. injuries, interests, and hobbies"></div>
       </div>
-      <p class="note">Leave both empty to use the usual "no apparent relevant information regarding the case" wording.</p>
+      <p class="note">With No finding, both are needed. With a Finding, fill only what applies.</p>
     </div>
   </section>
 </main>
@@ -850,8 +850,10 @@ function progNotFound() {
 function progFinal() {
   const f = progFacts(), have = progHave(f, true), n = f.acc.length, nf = progNotFound();
   const found = S.finalRH.trim() ? `<mark>${esc(clause(S.finalRH))}</mark>` : gap('what was found', 'finalRH');
+  // no finding: always the full sentence; an empty box shows as a red gap to fill
+  const d = clause(S.progDate || ''), o = clause(S.progOther || ''), his = S.pron === 'she' ? 'her' : S.pron === 'he' ? 'his' : gap('his/her', 'gender');
   const rh = S.finalHasRH ? (nf ? `${found}; however, ${nf}` : `${found}.`)
-    : nf || 'no apparent relevant information regarding the case was found at this time.';
+    : `no apparent relevant information regarding the party’s accident on ${d ? esc(d) : gap('date', 'progDate')} was found at this time, nor were any social media posts pertaining to ${his} ${o ? esc(o) : gap('what else was asked about', 'progOther')}.`;
   let s;
   if (!n) {
     s = 'In summation, the party did not appear to have any forms of personal social media';
@@ -1186,7 +1188,7 @@ function openEntry(i, focusKey) {
 function goTo(ref) {
   if (ref === 'gender') { const r = document.querySelector('input[name=gender]'); r.focus(); r.scrollIntoView({ block: 'center' }); return; }
   if (ref === 'rels') { const u = document.querySelector('#rels input[data-rk=url]'); if (u) { u.focus(); u.scrollIntoView({ block: 'center' }); } return; }
-  if (ref === 'relRH' || ref === 'finalRH') { $(ref).focus(); $(ref).scrollIntoView({ block: 'center' }); return; }
+  if (ref === 'relRH' || ref === 'finalRH' || ref === 'progDate' || ref === 'progOther') { $(ref).focus(); $(ref).scrollIntoView({ block: 'center' }); return; }
   const [i, k] = ref.split(':'); openEntry(+i, k);
 }
 function firstProblem() {
@@ -1789,7 +1791,7 @@ window.postMessage({ type: 'network-transfer:request' }, location.origin === 'nu
     const pr = [...highlights(), finalBullet()].map(strip);
     console.assert(pr.length === 3 && pr[0].endsWith('A social media account for the party was found on Facebook; he was also found to have Google search results.')
       && pr[1] === "Searches for the party's family members were also conducted and 1 was identified: John Smith (Facebook). This account was thoroughly investigated and no apparent relevant information regarding the case was found on it at this time."
-      && pr[2] === 'In summation, 1 personal social media account and Google search results were identified for the party. After a thorough investigation, no apparent relevant information regarding the case was found at this time.', 'progressive template');
+      && pr[2] === 'In summation, 1 personal social media account and Google search results were identified for the party. After a thorough investigation, no apparent relevant information regarding the party’s accident on (date) was found at this time, nor were any social media posts pertaining to his (what else was asked about).', 'progressive template');
     S.entries[1].sites = 'Mylife, Radaris'; console.assert(strip(finalBullet()).includes('account and Google search results were'), 'progressive: results');
     S.entries[1].sites = 'Google'; console.assert(strip(finalBullet()).includes('account and a Google search result were') && strip(highlights()[0]).endsWith('found to have a Google search result.'), 'progressive: one result');
     S.pron = 'he'; S.finalHasRH = true; S.finalRH = "information regarding the party's activities from June of 2025 through December of 2025 was found"; S.progDate = '04/07/2025'; S.progOther = 'injuries, interests, and hobbies';
