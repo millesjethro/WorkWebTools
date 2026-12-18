@@ -19,6 +19,13 @@
     h1 { margin: 0; font-size: clamp(36px, 6vw, 60px); line-height: .95; font-weight: 900; letter-spacing: -0.03em; text-transform: uppercase; }
     header p { margin: 14px 0 0; color: var(--t-ink-2); max-width: 52ch; font-size: 16px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; padding-bottom: 48px; }
+    .section-head { display: flex; align-items: baseline; gap: 12px; margin: 0 0 16px; padding-top: 6px; border-top: 1px solid var(--t-rule); }
+    .section-head h2 { margin: 18px 0 0; font-size: 26px; font-weight: 900; letter-spacing: -0.02em; text-transform: uppercase; }
+    .section-head span { color: var(--t-ink-2); font-size: 13.5px; }
+    .logo { width: 44px; height: 44px; border-radius: 10px; }
+    .meta { color: var(--t-ink-2); font-size: 13px; font-weight: 600; }
+    a.open { text-decoration: none; }
+    .tool .steps { margin: 0; padding-left: 18px; color: var(--t-ink-2); font-size: 13px; }
     .tool { display: flex; flex-direction: column; gap: 10px; padding: 24px; background: var(--t-surface); border: 1px solid var(--t-line); border-radius: var(--t-r-card); color: inherit; text-decoration: none; transition: border-color .12s, box-shadow .12s; }
     .tool:hover { border-color: #000; box-shadow: inset 0 0 0 1px #000; }
     .tool-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -41,7 +48,12 @@
       <h1>Work Web Tools</h1>
       <p>Browser tools for everyday report work. Files you open stay on your computer.</p>
     </header>
-    <main class="grid" id="tools"></main>
+    <main>
+      <div class="section-head"><h2>Tools</h2><span>Open in your browser</span></div>
+      <div class="grid" id="tools"></div>
+      <div class="section-head"><h2>Extensions</h2><span>Add to Chrome or Edge</span></div>
+      <div class="grid" id="extensions"></div>
+    </main>
     <footer>Made by Milles Jethro Del Rosario</footer>
   </div>
   <script>
@@ -75,6 +87,27 @@
           <p>${esc(t.about)}</p>
           <span class="open">Open tool <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
         </a>`).join('') + '<div class="tool soon">More tools coming soon</div>';
+
+      // To add an extension: put its zip and logo in extensions/<name>/ and add an entry here.
+      const extensions = [
+        {
+          name: 'Network Transfer',
+          about: 'Reads the Match and Possible Match networks of a Social Media Report Builder case and sends them to the AP / ADI Summary Builder.',
+          worksWith: 'AP / ADI Summary Builder',
+          version: '0.8.0',
+          logo: 'extensions/network-transfer/icon128.png',
+          download: 'extensions/network-transfer/network-transfer.zip',
+        },
+      ];
+      document.getElementById('extensions').innerHTML = extensions.map((x) => `
+        <div class="tool">
+          <span class="tool-head"><img class="logo" src="${esc(x.logo)}" alt=""><span class="meta">v${esc(x.version)}</span></span>
+          <h2>${esc(x.name)}</h2>
+          <p>${esc(x.about)}</p>
+          <p class="meta">Works with: ${esc(x.worksWith)}</p>
+          <ol class="steps"><li>Download and unzip it.</li><li>Open chrome://extensions and turn on Developer mode.</li><li>Click Load unpacked and pick the unzipped folder.</li></ol>
+          <a class="open" href="${esc(x.download)}" download>Download <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></a>
+        </div>`).join('') + '<div class="tool soon">More extensions coming soon</div>';
     }
   </script>
 </body>
