@@ -429,7 +429,7 @@
   </div></div>
   <div id="help" popover>
     <p><mark>Highlighted</mark> text is a finding. Highlights are not copied.</p>
-    <p><span class="gap">(Red placeholders)</span> are fields still empty. Click one to jump to its field. Click a bullet to open its finding, or drag it to another place in its group (accounts, possible accounts, Google, personal pages, business pages, fan pages…). Auto order puts everything back.</p>
+    <p><span class="gap">(Red placeholders)</span> are fields still empty. Click one to jump to its field. Click a bullet to open its finding, or drag it to another place in its group (accounts, possible accounts, Google, personal pages, band pages, other pages, business pages, websites). Auto order puts everything back.</p>
     <p>Shortcuts: <kbd>Alt+Shift+C</kbd> copies, <kbd>Alt+Shift+←</kbd> <kbd>→</kbd> move between findings, <kbd>Ctrl+K</kbd> links selected words.</p>
   </div>
 </aside>
@@ -481,7 +481,8 @@ const icon = d => DDG_LOGOS.has(d) ? `https://icons.duckduckgo.com/ip3/${encodeU
 /* ---------- finding kinds and fields ---------- */
 const KINDS_SOCIAL = [['account', 'Account'], ['public', 'Public photos / mentions'], ['business', 'Page']];
 // kinds of page on a social site, in the order their groups sit in the report (business websites come after them)
-const PAGE_TYPES = ['personal page', 'business page', 'fan page', 'band page', 'organizational page'];
+// Kyoto's order: personal, band, other pages about the person (fan, organizational), business, then websites
+const PAGE_TYPES = ['personal page', 'band page', 'fan page', 'organizational page', 'business page'];
 const pageNoun = e => PAGE_TYPES.includes(e.page) ? e.page : 'business page';
 const KINDS_GOOGLE = [['pse', 'Search results'], ['review', 'Google review'], ['business', 'Business website']];
 // Information type for search results: [key, box label, words in the report]
@@ -733,7 +734,7 @@ function orderKey(e) {
   return [tier, site, kind, e.seq || 0];
 }
 /* Groups on the sheet: built-in site accounts, their possible accounts, Google, added sites' accounts, their possible
-   accounts, then personal / business / fan / other pages and business websites (matched, then possible).
+   accounts, then personal / band / other (fan, organizational) / business pages and business websites (matched, then possible).
    A finding can be dragged to another place inside its own group; e.man keeps that place. */
 const dragGroup = e => { const k = orderKey(e); return e.type === 'business' ? `${k[0]}:${k[4]}` : String(k[0]); };
 function sortEntries(keep = S.entries[S.page]) {
