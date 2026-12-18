@@ -246,6 +246,7 @@
   .sheet h3 { font-size: 16px; margin: 0 0 14px; color: #000; font-weight: 700; }
   .sheet ul { padding-left: 22px; margin: 0; }
   .sheet li { margin-bottom: 12px; text-wrap: pretty; }
+  .sheet li:has(+ li[data-url]) { margin-bottom: 0; }  /* the Chubbs URL bullet sits right under its finding */
   .sheet li p { margin: 10px 0 0; }
   .sheet li.final { font-weight: 700; }
   .sheet a { color: #1155CC; }
@@ -867,7 +868,7 @@ function highlights() {
       out.push(parts.length === 1 ? li(start, parts[0])
         : `<li>Public search engine results were identified by ${parts.length} sets of identifiers:` + parts.map((p, k) => `<p data-entry="${start + k}">${p}</p>`).join('') + '</li>');
     }
-    if (hasUrlLine(E[i]) && out.at(-1).startsWith(`<li data-entry="${i}">`)) out[out.length - 1] = out.at(-1).replace(/<\/li>$/, urlLine(E[i]) + '</li>');
+    if (hasUrlLine(E[i])) out.push(urlLine(E[i], i));
   }
   return out;
 }
@@ -1062,10 +1063,10 @@ function fieldsFor(e) {
   const at = fs.findIndex(f => f[0] === 'ids') + 1;
   return [...fs.slice(0, at), URL_FIELD, ...fs.slice(at)];
 }
-// on the next line of the same bullet, like Shift+Enter
-function urlLine(e) {
+// its own bullet, right under the finding's bullet with no blank line between them
+function urlLine(e, i) {
   const u = normUrl(e.url || '');
-  return `<br>URL: ${!u ? gap('URL', at(e, 'url')) : goodUrl(u) ? `<a href="${esc(u)}">${esc(u)}</a>` : esc(u)}`;
+  return `<li data-entry="${i}" data-url="1">URL: ${!u ? gap('URL', at(e, 'url')) : goodUrl(u) ? `<a href="${esc(u)}">${esc(u)}</a>` : esc(u)}</li>`;
 }
 function baseFields(e) {
   if (e.type === 'account') return e.possible ? FIELDS.possible : FIELDS.account;
@@ -1449,19 +1450,21 @@ $('undoClear').addEventListener('click', () => {
 async function copyReport() {
   const n = $('highlights').cloneNode(true);
   n.querySelectorAll('mark').forEach(m => m.replaceWith(...m.childNodes));
-  // A blank line after every bullet (Word and Docs keep paragraph spacing).
+  // A blank line after every bullet (Word and Docs keep paragraph spacing), except a Chubbs "URL:"
+  // bullet, which sits right under its finding.
   const lis = [...n.children];
   lis.forEach((li, k) => {
-    const after = k < lis.length - 1 ? '11pt' : '0';
+    const after = k < lis.length - 1 && !lis[k + 1].dataset.url ? '11pt' : '0';
+    li.style.margin = '0'; li.style.marginBottom = after;
     const ps = [...li.querySelectorAll('p')], lead = document.createElement('p');
     while (li.firstChild && li.firstChild.nodeName !== 'P') lead.appendChild(li.firstChild);
     li.prepend(lead);
-    [lead, ...ps].forEach((p, j, all) => { p.style.margin = `0 0 ${j === all.length - 1 ? after : '11pt'}`; });
+    [lead, ...ps].forEach((p, j, all) => { p.style.cssText = `margin:0 0 ${j === all.length - 1 ? after : '11pt'};mso-margin-top-alt:0;mso-margin-bottom-alt:${j === all.length - 1 ? after : '11pt'}`; });
   });
   n.querySelectorAll('[class], [data-go], [data-entry]').forEach(el => { el.removeAttribute('class'); el.removeAttribute('data-go'); el.removeAttribute('data-entry'); });
   n.querySelectorAll('li:last-child > p').forEach(p => { p.innerHTML = `<b>${p.innerHTML}</b>`; });
   n.removeAttribute('id'); n.style.cssText = 'font-family:Arial;font-size:11pt';
-  const text = [...$('highlights').children].map(li => '• ' + li.innerText.replace(/\n{2,}/g, '\n\n')).join('\n\n');
+  const text = [...$('highlights').children].map((li, k) => (k ? (li.dataset.url ? '\n' : '\n\n') : '') + '• ' + li.innerText.replace(/\n{2,}/g, '\n\n')).join('');
   ui.warn = false;
   try {
     await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([n.outerHTML], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
@@ -1750,7 +1753,7 @@ window.postMessage({ type: 'network-transfer:request' }, location.origin === 'nu
   S.entries = [{ platform: 'Facebook', type: 'account', ids: 'name', url: 'facebook.com/john.arce.37', seq: 1 }, { platform: 'Snapchat', type: 'account', possible: true, ids: 'name', seq: 2 },
     { platform: 'Google', type: 'pse', sites: 'Mylife', ids: 'name', seq: 3 }];
   const ch = highlights().slice(2).map(strip);
-  console.assert(ch[0].endsWith('at this time.URL: https://facebook.com/john.arce.37') && ch[1].endsWith('URL: (URL)') && ch.length === 3 && fieldsFor(S.entries[0])[1][0] === 'url' && !fieldsFor(S.entries[2]).some(f => f[0] === 'url'), 'chubbs URL lines');
+  console.assert(ch[1] === 'URL: https://facebook.com/john.arce.37' && ch[3] === 'URL: (URL)' && ch.length === 5 && fieldsFor(S.entries[0])[1][0] === 'url' && !fieldsFor(S.entries[2]).some(f => f[0] === 'url'), 'chubbs URL lines');
   const ac = o => strip(account({ platform: 'Facebook', type: 'account', ids: 'name', ...o }, 1));
   console.assert(ac({}).includes('The account was inactive. No apparent') && ac({ date: 'May 1, 2020' }).includes('last active on May 1, 2020.') && !ac({ date: 'May 1, 2020' }).includes('inactive')
     && ac({ private: true }).includes('The account was set to private. The account was inactive.') && ac({ private: true, date: 'May 1, 2020' }).includes('set to private. The account was last active on May 1, 2020.'), 'inactive when no date; private toggle');
