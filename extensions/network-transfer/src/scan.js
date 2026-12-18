@@ -117,10 +117,22 @@ function parseProfileSummary(doc = document) {
     t.innerHTML = h;
     return t;
   })).filter((p) => clean(p.textContent) !== '');
+  // Google can also list business websites inside its summary:
+  //   "Identified [2nd] Business Website: https://…" then its own "Match found by…" line.
+  const isBizHead = (p) => /^(possible\s+)?identified\s+(\d+\w*\s+)?business\s+website\b/i.test(clean(p.textContent));
+  let biz = null;
   for (const p of segs) {
-    if (isIdLine(p)) {
+    if (isBizHead(p)) {
+      const a = p.querySelector('a[href^="http"]');
+      const m = clean(p.textContent).match(/(https?:\/\/|www\.)\S+/i);
+      biz = { possible: /^possible/i.test(clean(p.textContent)), website: a ? a.getAttribute('href').trim() : m ? m[0] : '' };
+      cur = null;
+    } else if (isIdLine(p)) {
       cur = { possible: /^possible/i.test(clean(p.textContent)), ...readIds(p), sites: [] };
+      if (biz) { cur.kind = 'business'; cur.website = biz.website; cur.possible ||= biz.possible; }
       matches.push(cur);
+      if (biz) cur = null;  // a business website has no list of sites under it
+      biz = null;
     } else if (cur && clean(p.textContent).split(' ').length <= 4) {
       cur.sites.push({ text: clean(p.textContent), html: lineHtml(p).trim() });
     } else {

@@ -1647,15 +1647,26 @@ function ntEntry(n, caseId) {
 }
 // Google only: each "Match found by" / "Possible match found by" line in its summary is its own
 // Google finding, with the site names listed under that line as its Sites.
+// "https://www.realpropertymgt.com/" -> "Realpropertymgt"
+const siteFromUrl = u => { const h = String(u).replace(/^https?:\/\//i, '').replace(/^www\./i, '').split(/[/?#]/)[0]; const n = h.split('.').slice(0, -1).join('.') || h; return n ? n[0].toUpperCase() + n.slice(1) : ''; };
 function ntEntries(n, caseId) {
   const e = ntEntry(n, caseId);
   if (!e) return [];
   const ms = (n.matches || []).filter(m => m && (m.identifiers || m.identifiersHtml || (m.sites || []).length));
-  if (e.platform !== 'Google' || e.type !== 'pse' || !ms.length) return [e];
+  // Google: one finding per match line. A line under "Identified Business Website: https://…" is a business website.
+  if (e.platform !== 'Google' || !ms.length || (e.type !== 'pse' && !ms.some(m => m.kind === 'business'))) return [e];
   const lead = /^\s*(possible\s+)?match\s+found\s+by\s+/i;
   return ms.map((m, i) => {
-    const g = { ...e, infos: ['personal'], possible: !!m.possible, nt: `${e.nt}:${i}` };
     const ids = (m.identifiersHtml || esc(m.identifiers || '')).replace(lead, '').replace(/\s*\.\s*$/, '');
+    if (m.kind === 'business') {
+      const g = { ...e, type: 'business', possible: !!m.possible, nt: `${e.nt}:${i}` };
+      delete g.infos; delete g.sites; delete g.ids;
+      if (richText(ids)) g.ids = cleanRich(ids);
+      if (m.website) { g.url = String(m.website).trim(); g.site = siteFromUrl(g.url); }
+      return g;
+    }
+    const g = { ...e, type: 'pse', infos: ['personal'], possible: !!m.possible, nt: `${e.nt}:${i}` };
+    delete g.site; delete g.url;
     if (richText(ids)) g.ids = cleanRich(ids); else delete g.ids;
     const sites = (m.sites || []).map(x => cleanRich(x.html || esc(x.text || '')).replace(/[\s,]+$/, '')).filter(richText);
     if (sites.length) g.sites = sites.join(', ');
