@@ -72,8 +72,9 @@ function scanNetworks() {
 // (…/webform/{Case_Number}/networks/{Network_ID}).
 //
 // Line 1 -> finding: the bold label, e.g. "Identified Account",
-//           "Possible Identified Business Page". If line 1 is not bold, it is a
-//           public post / photo / video, named from the words in the line.
+//           "Possible Identified Business Page". A line 1 that is itself
+//           "Match found by…" (no label) is an account. Any other line 1 that is
+//           not bold is a public post / photo / video, named from its words.
 // Line 2 -> identifiers: the sentence that starts "Match found by" or
 //           "Possible match found by", up to the first full stop, with its links.
 function parseProfileSummary(doc = document) {
@@ -90,7 +91,10 @@ function parseProfileSummary(doc = document) {
   const firstText = clean(first.textContent);
   let finding = '';
   const bold = first.querySelector('strong, b');
-  if (bold && firstText.startsWith(clean(bold.textContent))) {
+  if (/^(possible\s+)?match\s+found\s+by\b/i.test(firstText)) {
+    // only a "Match found by" line, with no label above it: an account (Progressive and others write accounts this way)
+    finding = /^possible/i.test(firstText) ? 'Possible Identified Account' : 'Identified Account';
+  } else if (bold && firstText.startsWith(clean(bold.textContent))) {
     finding = clean(bold.textContent).replace(/:\s*$/, '');
   } else {
     const kinds = [];
