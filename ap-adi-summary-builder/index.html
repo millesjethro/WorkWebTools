@@ -337,7 +337,7 @@
           <label><input type="radio" name="chubbs" value="1">Yes</label>
           <label><input type="radio" name="chubbs" value="">No</label>
         </div>
-        <p class="note">For the Chubbs report format, coming later. It doesn't change the report yet.</p>
+        <p class="note">Adds a URL box to every account and business page, and a "URL:" line under it in the report. Google isn't affected.</p>
       </div>
     </div>
   </section>
@@ -762,6 +762,7 @@ function highlights() {
       out.push(parts.length === 1 ? li(start, parts[0])
         : `<li>Public search engine results were identified by ${parts.length} sets of identifiers:` + parts.map((p, k) => `<p data-entry="${start + k}">${p}</p>`).join('') + '</li>');
     }
+    if (hasUrlLine(E[i])) out.push(urlLine(E[i], i));
   }
   return out;
 }
@@ -945,7 +946,20 @@ function fieldsHTML(e, fs) {
   return out;
 }
 
+// Chubbs format: accounts and business pages on every site but Google get a URL box, after Identified by
+const hasUrlLine = e => S.chubbs && !isGoogle(e) && (e.type === 'account' || e.type === 'business');
+const URL_FIELD = ['url', 'URL', 'https://www.facebook.com/john.arce.37'];
 function fieldsFor(e) {
+  const fs = baseFields(e);
+  if (!hasUrlLine(e)) return fs;
+  const at = fs.findIndex(f => f[0] === 'ids') + 1;
+  return [...fs.slice(0, at), URL_FIELD, ...fs.slice(at)];
+}
+function urlLine(e, i) {
+  const u = normUrl(e.url || '');
+  return `<li data-entry="${i}">URL: ${!u ? gap('URL', at(e, 'url')) : goodUrl(u) ? `<a href="${esc(u)}">${esc(u)}</a>` : esc(u)}</li>`;
+}
+function baseFields(e) {
   if (e.type === 'account') return e.possible ? FIELDS.possible : FIELDS.account;
   if (e.type === 'pse') return e.possible ? FIELDS.psePossible : FIELDS.pse;
   if (e.type === 'business' && e.possible) return isGoogle(e) ? [['site', 'Website name', 'Somallybeauty'], FOUND_BY] : FIELDS.possible;
@@ -1059,7 +1073,7 @@ $('form').addEventListener('change', ev => {
   } else if (t.name === 'report') S.report = t.value;
   else if (t.name === 'gender') S.pron = t.value;
   else if (t.name === 'hasRel') { S.hasRel = !!t.value; renderRels(); }
-  else if (t.name === 'chubbs') S.chubbs = !!t.value;  // saved for the Chubbs format; no effect on the report yet
+  else if (t.name === 'chubbs') { S.chubbs = !!t.value; renderCard(); }  // Chubbs adds a URL line under each account
   else if (t.name === 'relHas') { S.relHasRH = !!t.value; renderRels(); if (S.relHasRH) $('relRH').focus(); }
   else if (t.name === 'finalHas') { S.finalHasRH = !!t.value; $('finalRHWrap').hidden = !S.finalHasRH; if (S.finalHasRH) $('finalRH').focus(); }
   else if (t.name === 'kind') { cur().type = t.value; sortEntries(); renderCard(); }
@@ -1402,6 +1416,7 @@ function ntEntry(n, caseId) {
   const lead = /^\s*(possible\s+)?match\s+found\s+by\s+/i;
   const ids = (n.identifiersHtml || esc(n.identifiers || '')).replace(lead, '').replace(/\s*\.\s*$/, '');
   if (richText(ids)) e.ids = cleanRich(ids);
+  if (n.profileUrl && type !== 'record') e.url = String(n.profileUrl).trim();
   return e;
 }
 // Google only: each "Match found by" / "Possible match found by" line in its summary is its own
@@ -1602,9 +1617,17 @@ window.postMessage({ type: 'network-transfer:request' }, location.origin === 'nu
   console.assert(cleanRich('<div>Mylife</div><div><a href="https://radaris.com/1">Radaris</a></div>', true, ', ').replace(/(\s*,\s*)+/g, ', ').replace(/^, |, $/g, '') === 'Mylife, <a href="https://radaris.com/1">Radaris</a>', 'pasted lines become commas');
   console.assert(domainFor('Cash App') === 'cash.app' && domainFor('Classmates.com') === 'classmates.com' && domainFor('OK.ru') === 'ok.ru', 'network domains');
   console.assert(capFirst(' vimeo') === 'Vimeo' && capFirst('OK.ru') === 'OK.ru' && capFirst('eHarmony') === 'eHarmony' && capFirst('iheartradio') === 'Iheartradio', 'site name capitals');
+  S.chubbs = false;
   S.entries = [{ platform: 'Classmates.com', type: 'account', ids: 'name' }, { platform: 'OK.ru', type: 'account', ids: 'name' }];
   console.assert(strip(highlights()[2]).startsWith('A Classmates account') && strip(highlights()[3]).startsWith('An OK.ru account'), '.com dropped in the report only');
   console.assert(domainFor('Cash App') === 'cash.app' && domainFor('abc') === 'abc.net.au' && domainFor('Snapchat') === 'snapchat.com' && badge('Vine', 'vine.com', 'Vine').includes('class="letter"'), 'logo domains');
+  S.chubbs = true; S.pron = 'he';
+  S.entries = [{ platform: 'Facebook', type: 'account', ids: 'name', url: 'facebook.com/john.arce.37', seq: 1 }, { platform: 'Snapchat', type: 'account', possible: true, ids: 'name', seq: 2 },
+    { platform: 'Google', type: 'pse', sites: 'Mylife', ids: 'name', seq: 3 }];
+  const ch = highlights().slice(2).map(strip);
+  console.assert(ch[1] === 'URL: https://facebook.com/john.arce.37' && ch[3] === 'URL: (URL)' && ch.length === 5 && fieldsFor(S.entries[0])[1][0] === 'url' && !fieldsFor(S.entries[2]).some(f => f[0] === 'url'), 'chubbs URL lines');
+  S.chubbs = false;
+  console.assert(highlights().length === 5, 'no URL lines without chubbs');
   console.assert(describe(3, 0) === '3 empty' && describe(1, 2) === "1 empty, 2 URLs won't link" && describe(0, 1) === "1 URL won't link", 'status wording');
   S = keep;
 })();
