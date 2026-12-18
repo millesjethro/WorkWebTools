@@ -57,6 +57,8 @@
       <div class="grid" id="tools"></div>
       <div class="section-head"><h2>Extensions</h2><span>Add to Chrome or Edge</span></div>
       <div class="grid" id="extensions"></div>
+      <div class="section-head"><h2>Desktop apps</h2><span>Download and run on Windows</span></div>
+      <div class="grid" id="apps"></div>
     </main>
     <footer>Made by Milles Jethro Del Rosario</footer>
   </div>
@@ -124,6 +126,23 @@
           <ol class="steps"><li>Download and unzip it.</li><li>Open chrome://extensions and turn on Developer mode.</li><li>Click Load unpacked and pick the unzipped folder.</li></ol>
           <a class="open" href="extensions/${esc(x.folder)}/${esc(x.folder)}.zip" download>Download <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></a>
         </div>`).join('') + '<div class="tool soon">More extensions coming soon</div>';
+
+      // Desktop apps are too big for this site (over 25 MB), so each downloads from a GitHub release of this repo:
+      // https://github.com/millesjethro/WorkWebTools/releases/download/<tag>/<file>
+      const apps = [
+        { name: 'SDC Bulk Downloader', version: '1.0', tag: 'sdc-bulk-downloader-1.0', file: 'sdc-bulk-downloader.zip', size: '124 MB',
+          about: 'Video Bulk Downloader: queue post, story and highlight links from Instagram, Facebook, Threads, X, YouTube and more, then download them with automatic file names. Imports an Excel queue.',
+          steps: ['Download it and extract the whole ZIP to a folder.', 'Double-click Video Bulk Downloader.exe.', 'For Instagram Stories, Threads or Facebook, load its Chrome Extension folder with Load unpacked and click Connect Chrome in the app.'] },
+      ];
+      const appIcon = '<path d="M4 5h16v11H4zM9 20h6M12 16v4"/><path d="M12 7.5v5M9.8 10.5l2.2 2.2 2.2-2.2"/>';
+      document.getElementById('apps').innerHTML = apps.map((x) => `
+        <div class="tool">
+          <span class="tool-head"><span class="icon"><svg viewBox="0 0 24 24">${appIcon}</svg></span><span class="meta">v${esc(x.version)} · Windows · ${esc(x.size)}</span></span>
+          <h2>${esc(x.name)}</h2>
+          <p>${esc(x.about)}</p>
+          <ol class="steps">${x.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
+          <a class="open" href="https://github.com/millesjethro/WorkWebTools/releases/download/${esc(x.tag)}/${esc(x.file)}">Download <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></a>
+        </div>`).join('') + '<div class="tool soon">More apps coming soon</div>';
     }
   </script>
 </body>
