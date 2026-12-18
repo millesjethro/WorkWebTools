@@ -1,0 +1,170 @@
+{
+  "manifest_version": 3,
+  "name": "Toolbelt — Translate, Delete, Items, Source, Width & Links",
+  "version": "1.2.9",
+  "author": "Milles Jethro D Del Rosario",
+  "description": "Translate and edit pages, remove elements, count items, copy source, adjust width, and inspect links with Link Shower.",
+  "permissions": [
+    "activeTab",
+    "storage",
+    "scripting",
+    "downloads",
+    "declarativeNetRequest"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Toolbelt",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    },
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "link-content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "*://linkedin.com/*",
+        "*://*.linkedin.com/*",
+        "https://rocketreach.co/*"
+      ],
+      "js": [
+        "rocket-floating.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.google.com/maps/*",
+        "https://www.google.com/maps"
+      ],
+      "js": [
+        "google/maps-capture.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.google.com/maps/*",
+        "https://www.google.com/maps"
+      ],
+      "js": [
+        "google/maps-parser.js",
+        "google/maps-content.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://mail.google.com/*",
+        "https://contacts.google.com/*"
+      ],
+      "js": [
+        "google/gmail-observe.js"
+      ],
+      "all_frames": true,
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://mail.google.com/*",
+        "https://contacts.google.com/*"
+      ],
+      "js": [
+        "google/gmail-bridge.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.facebook.com/*",
+        "https://web.facebook.com/*",
+        "https://m.facebook.com/*",
+        "https://reels.facebook.com/*"
+      ],
+      "js": [
+        "facebook-floating.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://mail.google.com/*"
+      ],
+      "js": [
+        "google/gmail-contrib.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "backup-source": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+Z"
+      },
+      "description": "Copy page source to clipboard"
+    },
+    "save-source-file": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+Q"
+      },
+      "description": "Save page source as .txt file"
+    },
+    "toggle-delete-single": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+D"
+      },
+      "description": "Toggle Single Delete mode"
+    },
+    "scan-items": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+S"
+      },
+      "description": "Scan page for Pinterest/Facebook items"
+    }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "preview.html"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ]
+}

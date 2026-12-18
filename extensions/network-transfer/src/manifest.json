@@ -1,0 +1,53 @@
+{
+  "manifest_version": 3,
+  "name": "Network Transfer",
+  "version": "0.8.0",
+  "description": "Scans the network list on a Social Media Report Builder case page and sends it to the AP / ADI Summary Builder.",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://next.socialmediareportbuilder.com/webform/*",
+    "https://workwebtools.kyototools.workers.dev/ap-adi-summary-builder/*",
+    "https://millesjethro.github.io/WorkWebTools/ap-adi-summary-builder/*",
+    "https://millesjethro.github.io/workwebtools/ap-adi-summary-builder/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://next.socialmediareportbuilder.com/webform/*"
+      ],
+      "js": [
+        "scan.js",
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://workwebtools.kyototools.workers.dev/ap-adi-summary-builder/*",
+        "https://millesjethro.github.io/WorkWebTools/ap-adi-summary-builder/*",
+        "https://millesjethro.github.io/workwebtools/ap-adi-summary-builder/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Network Transfer",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

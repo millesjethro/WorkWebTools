@@ -1,0 +1,9 @@
+/* Links look untouched until you hover them. */
+.uo-link {
+  cursor: pointer !important;
+}
+.uo-link:hover {
+  color: #38bdf8 !important; /* sky blue */
+  text-decoration: underline !important;
+  text-decoration-color: #38bdf8 !important;
+}

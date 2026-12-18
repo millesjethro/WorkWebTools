@@ -1,0 +1,63 @@
+.sdc-rts-copy-anchor {
+  anchor-name: var(--sdc-rts-copy-position);
+}
+
+.sdc-rts-copy {
+  position: absolute;
+  left: anchor(right);
+  top: anchor(center);
+  translate: 0 -50%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #46566a;
+  cursor: pointer;
+}
+
+.sdc-rts-copy[data-side="left"] {
+  left: auto;
+  right: anchor(left);
+}
+
+.sdc-rts-copy::before {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border: 1px solid #badcf2;
+  border-radius: 50%;
+  background: #e8f5ff;
+}
+
+.sdc-rts-copy svg {
+  position: relative;
+  pointer-events: none;
+}
+
+.sdc-rts-copy:hover::before {
+  border-color: #a7cce5;
+  background: #d8eeff;
+}
+
+.sdc-rts-copy[data-duplicate]::before {
+  border-color: #efc4c0;
+  background: #fee9e8;
+}
+
+.sdc-rts-copy[data-duplicate]:hover::before {
+  border-color: #e4a9a4;
+  background: #fbdad7;
+}
+
+.sdc-rts-copy:focus-visible {
+  outline: 2px solid #536981;
+  outline-offset: 1px;
+}

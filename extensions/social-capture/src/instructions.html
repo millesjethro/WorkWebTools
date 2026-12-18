@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SOCIAL CAPTURE — Instructions</title>
+    <link rel="stylesheet" href="batch.css" />
+  </head>
+  <body>
+    <div class="card">
+      <div class="titlebar titlebar--center">
+        <span class="titlebar-text">Instructions</span>
+      </div>
+      <div class="panel instructions-panel">
+        <ul class="instructions-list">
+          <li>Choose <strong>Open tabs</strong> to capture tabs from the source window in order, or <strong>Paste URLs</strong> to capture links in a single reusable tab. Use <strong>Landing Page</strong> for general pages or <strong>Profile Information</strong> for supported profiles.</li>
+          <li><strong>File Name</strong> is optional. Instagram and TikTok post screenshots use <code>yyyy-mm-dd</code> when the date is available. TikTok dates without a year use the current year. Duplicate names are saved as "name (2)", "name (3)", and so on.</li>
+          <li>Turn on <strong>Use short platform prefixes</strong> to use FB, IG, TT, or X in automatic filenames.</li>
+          <li>The circle beside an Instagram or TikTok post shows that Bulk Mode is checking its date. You can start capture while checks are in progress. When the date only appears on the rendered page, Bulk Mode checks it during capture.</li>
+          <li>Keep <strong>All Same</strong> on to use one capture mode for every row. Turn it off to choose a mode per row.</li>
+          <li>Click a row's link to go to that exact tab. With <strong>Paste URLs</strong>, it goes to a tab that already has that link open. This is turned off while a capture is running, so the run isn't interrupted.</li>
+          <li><strong>Story</strong> captures the open story on Facebook, Instagram, TikTok, X and Threads links (on Threads, use it for ghost posts). It is one screenshot of the story with a little room on each side, named after the account and the story.</li>
+          <li><strong>Timeline landing</strong> captures the landing view of a supported profile. <strong>Timeline</strong> captures successive screenshots until the timeline ends or reaches <strong>Max Shots</strong> (10 by default).</li>
+          <li>Turn on <strong>Metadata (saved as .txt)</strong> to save capture details in a text file named after the screenshot. A Timeline run saves one text file per tab, named after its first screenshot and listing all screenshots for that tab.</li>
+          <li>Keep the capture window visible while you work in a separate Chrome window.</li>
+          <li><strong>Cancel</strong> stops a run after its current step finishes. <strong>Exit</strong> closes this window.</li>
+        </ul>
+      </div>
+      <div class="bottom-row bottom-row--single">
+        <button id="backBtn" class="btn btn--blue">Back</button>
+      </div>
+    </div>
+
+    <script src="instructions.js"></script>
+  </body>
+</html>

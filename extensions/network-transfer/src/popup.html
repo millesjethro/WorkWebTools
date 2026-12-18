@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font: 13px system-ui, sans-serif; width: 360px; margin: 0; padding: 12px; }
+    a { color: #2563eb; }
+    h1 { font-size: 15px; margin: 0 0 8px; }
+    button { width: 100%; padding: 8px; margin: 4px 0; border: 0; border-radius: 6px; background: #2563eb; color: #fff; cursor: pointer; }
+    button.secondary { background: #e5e7eb; color: #111; }
+    select { width: 100%; padding: 6px; margin: 4px 0; border: 1px solid #d1d5db; border-radius: 6px; font: inherit; }
+    #status { color: #555; margin: 6px 0; min-height: 16px; }
+    /* 5 networks show at a time; the rest scroll */
+    .scroll { max-height: calc(30px + 5 * 44px); overflow-y: auto; border: 1px solid #e5e7eb; border-radius: 6px; margin: 6px 0 8px; }
+    table { width: 100%; border-collapse: collapse; }
+    th { position: sticky; top: 0; background: #f9fafb; height: 30px; font-size: 12px; text-align: left; padding: 0 8px; border-bottom: 1px solid #e5e7eb; }
+    td { height: 44px; box-sizing: border-box; padding: 4px 8px; border-bottom: 1px solid #f1f1f1; vertical-align: middle; font-size: 12px; }
+    tr:last-child td { border-bottom: 0; }
+    td small { display: block; color: #6b7280; font-size: 11px; }
+    .dot { font-size: 10px; margin-right: 4px; }
+    .yes { color: #16a34a; } .ylw { color: #eab308; }
+    .done { color: #16a34a; font-weight: 600; }
+    .part { color: #b45309; font-weight: 600; }
+    .none { color: #9ca3af; }
+  </style>
+</head>
+<body>
+  <h1><img src="icons/icon32.png" width="20" height="20" alt="" style="vertical-align:-4px;margin-right:6px">Network Transfer</h1>
+  <div id="status"></div>
+  <div id="list"></div>
+  <select id="pick" hidden aria-label="Case to send"></select>
+  <button id="send" hidden>Send to Summary Builder</button>
+  <button id="copy">Copy as JSON</button>
+  <button id="clear" class="secondary">Clear saved scans</button>
+  <script src="popup.js"></script>
+</body>
+</html>

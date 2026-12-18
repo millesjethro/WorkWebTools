@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SOCIAL CAPTURE — Bulk Mode</title>
+    <link rel="stylesheet" href="batch.css" />
+    <style>
+      [hidden] { display: none !important; }
+      .bulk-help { margin-top: 10px; font-size: 12px; color: var(--muted); }
+      .bulk-help summary { cursor: pointer; }
+      .bulk-help ul { margin: 8px 0 0 18px; padding: 0; }
+      .bulk-help li { margin-bottom: 4px; }
+      .row-note { flex: 0 0 auto; font-size: 11px; color: var(--muted); white-space: nowrap; }
+      .row--skip .url-input { opacity: .55; }
+      .log-name--error { white-space: normal; color: var(--danger); }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="titlebar">
+        <span class="titlebar-text" id="bulkTitle">Bulk Mode</span>
+        <span class="titlebar-sub" id="bulkSub">SOCIAL CAPTURE · captures run in row order</span>
+      </div>
+
+      <div class="panel rows-panel">
+        <div class="source-controls">
+          <label for="captureSource" class="section-label">Source</label>
+          <select id="captureSource" class="mode-select">
+            <option value="tabs">Open tabs</option>
+            <option value="urls">Paste URLs</option>
+          </select>
+        </div>
+        <div class="pasted-urls" id="pastedUrlsField" hidden>
+          <label for="pastedUrls" class="section-label" id="pastedUrlsLabel">URLs</label>
+          <textarea id="pastedUrls" rows="3" placeholder="One URL per line" spellcheck="false"></textarea>
+        </div>
+        <div class="rows-header">
+          <span class="col-label col-label--url">URL</span>
+          <span class="col-label col-label--name">File name</span>
+          <span class="col-label col-label--mode" id="rowModeLabel" hidden>Capture mode</span>
+        </div>
+        <div id="rows" class="rows"></div>
+      </div>
+
+      <div class="panel run-panel">
+        <div class="controls-row">
+          <div class="mode-controls">
+            <select aria-label="Capture mode for all rows" id="actionType" class="mode-select"></select>
+            <label class="toggle" id="allSameToggle">
+              <input type="checkbox" id="allSameChk" role="switch" checked />
+              <span class="track"></span>
+              <span>All Same</span>
+            </label>
+          </div>
+          <div class="controls-right">
+            <button id="cancelBtn" class="btn btn--red" hidden>Cancel</button>
+            <button id="startBtn" class="btn btn--purple">Start</button>
+          </div>
+        </div>
+
+        <div class="extra-options">
+          <label class="toggle">
+            <input type="checkbox" id="saveMetadataChk" role="switch" />
+            <span class="track"></span>
+            <span>Metadata (saved as .txt)</span>
+          </label>
+        </div>
+
+        <p>Keep this window open and the capture window visible until the run finishes.</p>
+        <div class="progress-line" id="progressLine" hidden></div>
+        <button class="details-toggle" id="detailsToggle" hidden>Show details ▾</button>
+        <div class="log-wrap" id="logWrap" hidden>
+          <ul class="log" id="logList"></ul>
+        </div>
+
+        <details class="bulk-help">
+          <summary>Instructions</summary>
+          <ul id="helpList"></ul>
+        </details>
+      </div>
+
+      <div class="bottom-row">
+        <button id="exitBtn" class="btn btn--red">Exit</button>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" hidden></div>
+
+    <script src="/section-capture/registry.js"></script>
+    <script src="/section-capture/engine.js"></script>
+    <script src="/section-capture/platforms/youtube/youtube-selectors.js"></script>
+    <script src="/section-capture/platforms/youtube/youtube-capture.js"></script>
+    <script src="/section-capture/platforms/linkedin/linkedin-selectors.js"></script>
+    <script src="/section-capture/platforms/linkedin/linkedin-capture.js"></script>
+    <script src="/section-capture/platforms/google/google-selectors.js"></script>
+    <script src="/section-capture/platforms/google/google-capture.js"></script>
+    <script src="/row-tab-jump.js"></script>
+    <script src="/highlights-bulk.js"></script>
+  </body>
+</html>

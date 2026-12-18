@@ -1,0 +1,123 @@
+// The popup never scans. It only shows what content.js saved from case pages.
+const statusEl = document.getElementById('status');
+const listEl = document.getElementById('list');
+let shown = null;
+let builderTab = null;
+const pick = document.getElementById('pick');
+const BUILDER = [
+  /^https:\/\/workwebtools\.kyototools\.workers\.dev\/ap-adi-summary-builder\//,
+  /^https:\/\/millesjethro\.github\.io\/workwebtools\/ap-adi-summary-builder\//i
+];
+const isBuilder = (url) => !!url && BUILDER.some((re) => re.test(url));
+
+// One row per kept network, with its Profile Summary details merged in.
+function rows(data) {
+  const details = data.details || {};
+  return (data.networks || []).map((n) => {
+    const d = details[n.networkId] || null;
+    return {
+      category: n.category,
+      network: n.label,
+      matchStatus: n.status,
+      mark: n.mark,
+      finding: d ? d.finding : '',
+      findingLine: d ? d.findingLine : '',
+      identifiers: d ? d.identifiers : '',
+      identifiersHtml: d ? d.identifiersHtml : '',
+      links: d ? d.links : [],
+      matches: d ? d.matches || [] : [],
+      profileUrl: d ? d.profileUrl || '' : '',
+      networkId: n.networkId,
+      url: n.url,
+      summaryOpened: !!d
+    };
+  });
+}
+
+// The columns a network can fill: Match (its status on the case page),
+// Identifiers (from its Profile Summary) and Url (from its Profile Link box).
+function columns(r) {
+  return [
+    ['Match', !!r.matchStatus],
+    ['Identifiers', !!(r.identifiers || '').trim()],
+    ['Url', !!(r.profileUrl || '').trim()]
+  ];
+}
+
+function render(data) {
+  if (!data || !data.networks?.length) { listEl.innerHTML = ''; return; }
+  let html = '<div class="scroll"><table><tr><th>Network</th><th>Status</th></tr>';
+  for (const r of rows(data)) {
+    const cols = columns(r), filled = cols.filter((c) => c[1]).map((c) => c[0]);
+    const dot = r.mark === 'yellow' ? '<span class="dot ylw">●</span>' : '<span class="dot yes">●</span>';
+    let status;
+    if (filled.length === cols.length) status = '<span class="done">Complete</span>';
+    else status = `<span class="part">${filled.length} column${filled.length === 1 ? '' : 's'}</span><small>${esc(filled.join(', '))}` +
+      (r.summaryOpened ? '' : ` · <a href="${esc(r.url)}" target="_blank">open page</a>`) + '</small>';
+    html += `<tr title="${esc(r.matchStatus)}"><td>${dot}${esc(r.network)}<small>${esc(r.matchStatus)}</small></td><td>${status}</td></tr>`;
+  }
+  listEl.innerHTML = html + '</table></div>';
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+async function load() {
+  const { scans = {}, lastScan } = await chrome.storage.local.get(['scans', 'lastScan']);
+  // If the open tab is one of a case's pages, show that case; otherwise the most recent scan.
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const m = tab?.url && new URL(tab.url).pathname.match(/^\/webform\/(\d+)(\/.*)?$/);
+  const onCase = m && tab.url.startsWith('https://next.socialmediareportbuilder.com/');
+  shown = (onCase && scans[m[1]]) || lastScan || null;
+
+  // On the AP / ADI Summary Builder: Send replaces Copy as JSON, with a choice of case.
+  builderTab = isBuilder(tab?.url) ? tab : null;
+  document.getElementById('send').hidden = !builderTab;
+  document.getElementById('copy').hidden = !!builderTab;
+  const all = Object.values(scans).filter((x) => x && x.networks)
+    .sort((a, b) => String(b.scannedAt || '').localeCompare(String(a.scannedAt || '')));
+  pick.hidden = !builderTab || !all.length;
+  pick.innerHTML = all.map((x) => `<option value="${esc(x.caseId)}"${shown && x.caseId === shown.caseId ? ' selected' : ''}>${esc(x.caseId)}${x.subject ? ' - ' + esc(x.subject) : ''}</option>`).join('');
+  pick.onchange = () => { shown = scans[pick.value] || shown; showCase(); };
+  showCase();
+}
+
+function showCase() {
+  if (!shown || !shown.networks) {
+    statusEl.textContent = 'Nothing saved yet. Open a case (…/webform/{Case_Number}) and it will be scanned automatically.';
+    shown = null;
+  } else {
+    const all = rows(shown);
+    const done = all.filter((r) => columns(r).every((c) => c[1])).length;
+    statusEl.textContent = `Case ${shown.caseId}: ${all.length} networks, ${done} complete.`;
+  }
+  render(shown);
+}
+
+document.getElementById('send').addEventListener('click', async () => {
+  if (!shown) { statusEl.textContent = 'Nothing saved yet.'; return; }
+  const out = { caseId: shown.caseId, subject: shown.subject, networks: rows(shown) };
+  try {
+    const res = await chrome.tabs.sendMessage(builderTab.id, { type: 'network-transfer:send', scan: out });
+    statusEl.textContent = res && res.ok ? `Sent ${shown.caseId}${shown.subject ? ' - ' + shown.subject : ''} to the Summary Builder as a new report.` : 'The Summary Builder did not answer. Reload it and try again.';
+  } catch {
+    statusEl.textContent = 'The Summary Builder did not answer. Reload it and try again.';
+  }
+});
+
+document.getElementById('copy').addEventListener('click', async () => {
+  if (!shown) { statusEl.textContent = 'Nothing saved yet.'; return; }
+  const out = { caseId: shown.caseId, subject: shown.subject, networks: rows(shown) };
+  await navigator.clipboard.writeText(JSON.stringify(out, null, 2));
+  statusEl.textContent = 'Copied to clipboard.';
+});
+
+document.getElementById('clear').addEventListener('click', async () => {
+  await chrome.storage.local.remove(['scans', 'lastScan']);
+  shown = null;
+  statusEl.textContent = 'Cleared.';
+  render(null);
+});
+
+load();

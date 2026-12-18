@@ -1,0 +1,145 @@
+/* Severity colours: red = high, orange = mid, yellow = low, green = fine */
+.smrb-mark {
+  border-radius: 4px;
+  outline: 2px solid var(--rts-outline-color) !important;
+  outline-offset: 1px;
+}
+.smrb-yellow { --rts-outline-color: #a47e00; }
+.smrb-orange { --rts-outline-color: #c25b0a; }
+.smrb-red { --rts-outline-color: #c62231; }
+
+.smrb-pre   { white-space: pre !important; }            /* makes double spaces visible */
+.smrb-blank { display: inline-block; min-width: 110px; min-height: 1.3em; vertical-align: middle; }
+
+@keyframes smrb-flash {
+  0%,100% { box-shadow: 0 0 0 0 rgba(37,99,235,0); }
+  50%     { box-shadow: 0 0 0 10px rgba(37,99,235,.65); }
+}
+.smrb-flash {
+  animation: smrb-flash .8s ease-in-out 3;
+  outline: 3px solid #2563eb !important; outline-offset: 2px;
+  position: relative; z-index: 5;
+}
+
+
+.smrb-upload-totals {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.smrb-upload-totals .smrb-upload-counter {
+  --rts-counter-surface: rgba(241, 248, 246, .88);
+  margin: 0 !important;
+  padding: 5px 11px;
+  border: 1px solid rgba(53, 102, 86, .25);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .52), transparent 65%),
+              var(--rts-counter-surface);
+  color: #203a32;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(8px);
+}
+
+.smrb-upload-totals .smrb-metadata-shortfall {
+  border-color: #c98275;
+  background: #FFCABF;
+  color: #642c24;
+}
+
+.smrb-counter-line, .smrb-row-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.smrb-counter-line { flex-wrap: wrap; gap: 6px; }
+
+.smrb-row-nav button, .smrb-callout {
+  border: 1px solid #a9bfb7;
+  border-radius: 999px;
+  padding: 3px 9px;
+  background: rgba(247, 252, 250, .9);
+  color: #203a32;
+  font: inherit;
+  cursor: pointer;
+}
+.smrb-nav-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+.smrb-row-nav > .smrb-nav-arrow {
+  min-width: 36px;
+  flex: none;
+}
+.smrb-callout-strip {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 3px;
+  cursor: grab;
+  user-select: none;
+}
+.smrb-callout-strip > .smrb-callout {
+  flex: none;
+  white-space: nowrap;
+  cursor: inherit;
+}
+.smrb-callout-strip.smrb-dragging { cursor: grabbing; }
+.smrb-row-nav button:focus-visible, .smrb-callout:focus-visible {
+  outline: 2px solid #146b99;
+  outline-offset: 2px;
+}
+.smrb-callout-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+  margin-block: 0 16px;
+  padding: 10px 12px;
+  border: 1px solid #cbdcd5;
+  border-radius: 12px;
+  background: rgba(241, 248, 246, .88);
+  color: #203a32;
+  backdrop-filter: blur(8px);
+}
+.smrb-callout-status h3 {
+  flex-basis: 100%;
+  margin: 0;
+  color: inherit;
+  font-size: .8rem;
+  font-weight: 700;
+}
+.smrb-callout-status p { margin: 0; }
+.smrb-callout { text-align: left; overflow-wrap: anywhere; }
+.smrb-callout-red { background: #ffdfd9; border-color: #dca49a; }
+.smrb-callout-orange { background: #ffead6; border-color: #d1ae89; }
+.smrb-callout-yellow { background: #fbf2d4; border-color: #c9b97e; }
+
+.smrb-missing-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding-inline: 5px;
+  border-radius: 999px;
+  background: #FFCABF;
+  color: #642c24;
+  font-size: .8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cisive - IQ: Public / Private switch beside the Profile Summary help icon */
+.smrb-privacy {
+  display: inline-flex; padding: 2px; border: 1px solid #b8c4bd; border-radius: 999px;
+  background: #f1f4f2; font: 600 12px/1 system-ui, sans-serif; cursor: pointer;
+}
+.smrb-privacy-opt { padding: 4px 9px; border-radius: 999px; color: #5b6b62; }
+.smrb-privacy:not(.smrb-privacy-private) .smrb-privacy-opt:first-child { background: #277655; color: #fff; }
+.smrb-privacy-private .smrb-privacy-opt:last-child { background: #c62231; color: #fff; }
+.smrb-privacy:focus-visible { outline: 2px solid #146b99; outline-offset: 2px; }
