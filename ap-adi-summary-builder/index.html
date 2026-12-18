@@ -1453,7 +1453,7 @@ function ntPreview() {
 function ntFill(scan) {
   const have = new Set(S.entries.map(e => e.nt).filter(Boolean));
   const add = scan.networks.flatMap(n => ntEntries(n, scan.caseId)).filter(e => !have.has(e.nt));
-  if (!add.length) return;
+  if (!add.length) { $('status').textContent = `Nothing new to fill from case ${scan.caseId || ''}: every network is already here.`; return; }
   keepUndo(); ui.removed = [];
   for (const e of add) {
     if (!allSites().some(s => s[0] === e.platform)) S.custom.push([e.platform, domainFor(e.platform)]);
@@ -1486,7 +1486,16 @@ $('ntForm').addEventListener('submit', ev => {
 });
 // the extension (0.4+) answers a request, and also sends again whenever a scan is saved
 window.addEventListener('message', ev => {
-  if (ev.source !== window || ev.data?.type !== 'network-transfer:scans') return;
+  if (ev.source !== window) return;
+  // the extension popup's Send button: fill that case right away
+  if (ev.data?.type === 'network-transfer:fill') {
+    const scan = ntScans(ev.data.scan)[0];
+    if (!scan) return;
+    if ($('ntDlg').open) $('ntDlg').close();
+    ntFill(scan);
+    return;
+  }
+  if (ev.data?.type !== 'network-transfer:scans') return;
   nt.scans = ntScans(ev.data.scans);
   $('ntBtn').classList.toggle('solid', nt.scans.length > 0);
   if ($('ntDlg').open) { const keep = $('ntCase').value; ntRender(); if (nt.scans[keep]) { $('ntCase').value = keep; ntPreview(); } }
