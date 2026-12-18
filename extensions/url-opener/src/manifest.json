@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Open Highlighted URL",
-  "version": "2.4",
+  "version": "2.5",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqVe/n4Ax5GM6n9Z8OhkFxLdyhrhJZGtmvv0g69us+ANK7bKPxcaN/p6lS4LZK2KV+51A+oe10AJiAza0vNglIFXZbTzlPobR97ktt4V13OEunjlX2LaFM1zhGOUDKFct5nfyo7S2uBbfyUYSULkzJZ4z3DpQveqxbkaGCsqfT1vksPVtc2hH7EtQZ2ezV2a+XOv9MnWZebKzzBfKimST9t8wSEHmCt9aqAsAA6SC7a2avLfSCOF1Q811Sgvj1t3p8jFDB8CpnSGajOOYxZa6GS9gRA88xLhYyMdMjZ71/U8oQvENyGEYETT3fnKajJMlpQEy+uHCNWB8hw8b5g51nwIDAQAB",
   "description": "Highlights every https:// link on a page (even ones glued together) and opens a clicked link in a new tab beside the current one. Shift+C also opens selected URLs.",
   "permissions": [
     "storage"

@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "FFF Scraper",
-  "version": "1.0.1",
+  "version": "1.0.2",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsaqD8f1YsuhV23IiNa2I3mUSaRJqh9dYc7oByPgR4j0wy9Q2zklS1pV9theTc2lqqh+714Uatdrg7OwTx3tSrLSHLCmWTld1enaQsEkKjQkfA8y67RRpKLi1u7qF6pNtgOuTGCinYVdPMYLBXqTF7yvIQ4bfmzAVAXh/HIfjwp4pOGVbUeL0VMH+0p5MnbHYF7VarOhRKKtbTIGqeowyMtoLtWhd/ksXh3Cb07wZJGxa7c2BlETgwiEJyWKx/zLNttgrEpPcsVLlQdrd3fbH9+frJ2S/nKylSHs1XwekCdq4gWaT8OStzAAFOqPuE+b8A6qdyWDm+J7XiWmiODGRLwIDAQAB",
   "description": "Scrape tables and lists from the current webpage and export to Excel or your clipboard.",
   "action": {
     "default_icon": {

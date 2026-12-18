@@ -2,7 +2,8 @@
   "manifest_version": 3,
   "name": "SOCIAL CAPTURE",
   "description": "SOCIAL CAPTURE: screenshooter and social media capture tools in one extension.",
-  "version": "0.3.3",
+  "version": "0.3.4",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtrXCHc1BPayD05UwI0YgCpqFMGtt5mFmzx4BFeuyRmunOa2UaLiU38lfrNskXmD9hDNkbVyStFm7xEjFtdAEhiaNclVmVc9+KtNuJosWRU+0XbCvvRIdg0GSa+DB5LtxwLfxaaLskVGBRKwNWdKolfOU83X6LetJvcOrdIkOWW/kltyYwpZB5RBgA+sCCAeE5pgI+qyWjVZymKNK9qFHclhBHtVT7NSwEyfhcYVmlcRtJOrGw4A38n5+3a2X8JBzJhBtxd/hqUyJnnlpNS1k7jxesTgHcoxc1pkmSnA9HCv6bh82DUzvgMZQYo+Yu4Twkx5OomS/TNUGPZX3/i+vfQIDAQAB",
   "icons": {
     "16": "icon/16.png",
     "32": "icon/32.png",
@@ -118,7 +119,7 @@
       "description": "Capture generic page (all)"
     }
   },
-  "version_name": "0.3.3",
+  "version_name": "0.3.4",
   "background": {
     "service_worker": "background.js"
   },

@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Network Transfer",
-  "version": "0.9.2",
+  "version": "0.9.3",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlEXYgD3G1H4BejYE7LgedztzzORng/XgWrV+vLCuPF/TfT+jO9NIT52nWPjubcdj1Hy7wmwyXbMi2zoWUyL0a+LWNfC+nFfCcJzdBZuuCcxra1qRzwWpqPzVZLQwGog/1vGECj21Ss/dPZ9kRri8Rl68vCIlUU0bdS3n6P3L0EtBiQwq6zExJdupdC5a32pa15YyNzQOd/2eQNp1pxaEsBFikfOyQD45fJVx2Ss8SL6sqst51Vx1kf4WFNect3kMjq1ISdWWTSqAQdsCuhMmc9j7B4vlV1UaKzD4mEVf6BI7ekiXrcP1lKlhUalGTWbvGsWTeIlJ/0OMbMkDAHhdEwIDAQAB",
   "description": "Scans the network list on a Social Media Report Builder case page and sends it to the AP / ADI Summary Builder.",
   "permissions": [
     "storage"
