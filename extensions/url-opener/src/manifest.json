@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Open Highlighted URL",
-  "version": "2.4",
+  "version": "1.0.0",
   "description": "Highlights every https:// link on a page (even ones glued together) and opens a clicked link in a new tab beside the current one. Shift+C also opens selected URLs.",
   "permissions": [
     "storage"

@@ -1,5 +1,5 @@
 # RTS changelog
-Versioning (from 1.0.0): grand changes add 1.0.0, major changes add 0.1.0, minor changes add 0.0.1.
+Versioning (from 1.0.0, the rule every extension follows): grand changes add 1.0.0, major changes add 0.1.0, minor changes add 0.0.1.
 
 ## 1.0.3
 - New Client box in the popup: Standard, Cisive - IQ or Progressive Insurance.

@@ -3,6 +3,18 @@ const statusEl = document.getElementById('status');
 const listEl = document.getElementById('list');
 let shown = null;
 let builderTab = null;
+// Page types picked in the table, per case and network: { [caseId]: { [networkId]: 'fan page' } }.
+// Kept apart from the scans so a rescan never undoes a pick.
+let pageTypes = {};
+const PAGE_TYPES = ['personal page', 'band page', 'fan page', 'organizational page', 'business page'];
+// A network whose Profile Summary names a page (or a business / website) is a page; Google is not.
+const isPage = (r) => !/^google\b/i.test(r.network || '') && /business|page\b|website/i.test(r.finding || '');
+// The type the Summary Builder would guess from the summary: the one named there, else business page.
+const guessType = (r) => PAGE_TYPES.find((t) => new RegExp('\\b' + t.split(' ')[0].slice(0, 7), 'i').test(r.finding || '')) || 'business page';
+const pickedType = (caseId, r) => {
+  const t = (pageTypes[caseId] || {})[r.networkId];
+  return PAGE_TYPES.includes(t) ? t : '';
+};
 const pick = document.getElementById('pick');
 const BUILDER = [
   /^https:\/\/workwebtools\.kyototools\.workers\.dev\/ap-adi-summary-builder\//,
@@ -15,7 +27,7 @@ function rows(data) {
   const details = data.details || {};
   return (data.networks || []).map((n) => {
     const d = details[n.networkId] || null;
-    return {
+    const r = {
       category: n.category,
       network: n.label,
       matchStatus: n.status,
@@ -31,6 +43,9 @@ function rows(data) {
       url: n.url,
       summaryOpened: !!d
     };
+    // pageType: the page type for a page, picked in the table or guessed from its summary
+    if (isPage(r)) r.pageType = pickedType(data.caseId, r) || guessType(r);
+    return r;
   });
 }
 
@@ -63,10 +78,30 @@ function render(data) {
     if (filled.length === cols.length) status = '<span class="done">Complete</span>';
     else status = `<span class="part">${filled.length} column${filled.length === 1 ? '' : 's'}</span><small>${esc(filled.join(', '))}` +
       (r.summaryOpened ? '' : ` · <a href="${esc(r.url)}" target="_blank">open page</a>`) + '</small>';
-    html += `<tr title="${esc(r.matchStatus)}"><td>${dot}${esc(r.network)}${profileLink(r.profileUrl)}<small>${esc(r.matchStatus)}</small></td><td>${status}</td></tr>`;
+    html += `<tr title="${esc(r.matchStatus)}"><td>${dot}${esc(r.network)}${profileLink(r.profileUrl)}<small>${esc(r.matchStatus)}${typePicker(data.caseId, r)}</small></td><td>${status}</td></tr>`;
   }
   listEl.innerHTML = html + '</table></div>';
 }
+
+// Pages: a small picker for the kind of page, since the case site calls most of them
+// business pages. The pick is saved and goes to the Summary Builder with Send or Copy.
+function typePicker(caseId, r) {
+  if (!r.pageType) return '';
+  const picked = !!pickedType(caseId, r);
+  return ` · <select class="ptype${picked ? ' picked' : ''}" data-net="${esc(r.networkId)}" aria-label="Page type for ${esc(r.network)}">` +
+    PAGE_TYPES.map((t) => `<option value="${esc(t)}"${t === r.pageType ? ' selected' : ''}>${esc(t[0].toUpperCase() + t.slice(1))}</option>`).join('') + '</select>';
+}
+
+listEl.addEventListener('change', async (ev) => {
+  const sel = ev.target.closest('select.ptype');
+  if (!sel || !shown) return;
+  const { pageTypes: saved = {} } = await chrome.storage.local.get('pageTypes');
+  const forCase = saved[shown.caseId] || (saved[shown.caseId] = {});
+  forCase[sel.dataset.net] = sel.value;
+  pageTypes = saved;
+  await chrome.storage.local.set({ pageTypes });
+  sel.classList.add('picked');
+});
 
 // One line for the relatives: how many, with each name linked to its profile,
 // or a link to open the Profile Information page when it has not been read yet.
@@ -100,7 +135,9 @@ function esc(s) {
 }
 
 async function load() {
-  const { scans = {}, lastScan } = await chrome.storage.local.get(['scans', 'lastScan']);
+  const got = await chrome.storage.local.get(['scans', 'lastScan', 'pageTypes']);
+  const { scans = {}, lastScan } = got;
+  pageTypes = got.pageTypes || {};
   // If the open tab is one of a case's pages, show that case; otherwise the most recent scan.
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const m = tab?.url && new URL(tab.url).pathname.match(/^\/webform\/(\d+)(\/.*)?$/);
@@ -151,7 +188,8 @@ document.getElementById('copy').addEventListener('click', async () => {
 });
 
 document.getElementById('clear').addEventListener('click', async () => {
-  await chrome.storage.local.remove(['scans', 'lastScan']);
+  await chrome.storage.local.remove(['scans', 'lastScan', 'pageTypes']);
+  pageTypes = {};
   shown = null;
   statusEl.textContent = 'Cleared.';
   render(null);
