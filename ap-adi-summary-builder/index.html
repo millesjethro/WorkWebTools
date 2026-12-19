@@ -1734,7 +1734,8 @@ function ntEntry(n, caseId) {
   const e = { platform, type, possible: (type === 'account' || type === 'pse' || type === 'business') && possible,
     hasRH: false, nt: `${caseId || ''}:${n.networkId || n.url || platform}` };
   if (type === 'pse') e.infos = ['personal'];
-  if (type === 'business' && platform !== 'Google') { const t = PAGE_TYPES.find(t => new RegExp('\\b' + t.split(' ')[0].slice(0, 7), 'i').test(finding)); if (t && t !== 'business page') e.page = t; }
+  // Network Transfer 1.0.0 sends pageType, the page type picked in its table; older versions send none
+  if (type === 'business' && platform !== 'Google') { const picked = String(n.pageType || '').toLowerCase(); const t = PAGE_TYPES.includes(picked) ? picked : PAGE_TYPES.find(t => new RegExp('\\b' + t.split(' ')[0].slice(0, 7), 'i').test(finding)); if (t && t !== 'business page') e.page = t; }
   if (type === 'public') {
     e.noun = /video|reel/i.test(finding) && !/photo|picture|image/i.test(finding) ? 'video' : /post/i.test(finding) && !/photo|picture|image/i.test(finding) ? 'post' : 'photo';
     e.plural = /\b(posts|photos|pictures|images|videos|reels)\b/i.test(line);
