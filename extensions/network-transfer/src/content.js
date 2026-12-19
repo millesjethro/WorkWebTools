@@ -6,9 +6,12 @@
 // - Every such page: the sidebar list of networks (green / yellow only).
 // - Network pages (/webform/{Case_Number}/networks/{Network_ID}): that network's
 //   Profile Summary (finding + identifiers), saved against its Network_ID.
+// - The Profile Information page (/webform/{Case_Number}/profile_information):
+//   its Relatives and Associates list (name, connection, profile link).
 (() => {
   const CASE_URL = /^\/webform\/(\d+)(\/.*)?$/;
   const NETWORK_URL = /^\/webform\/(\d+)\/networks\/(\d+)\/?$/;
+  const PROFILE_URL = /^\/webform\/(\d+)\/profile_information\/?$/;
   const EDIT_URL = /\/edit\/?$/;
 
   function isCasePage() {
@@ -42,8 +45,15 @@
       if (summary) saved.details[net[2]] = { ...summary, savedAt: new Date().toISOString() };
     }
 
-    if (!saved.networks) return; // nothing useful yet
-    const key = JSON.stringify([saved.networks, saved.details]);
+    // Relatives and Associates on the Profile Information page.
+    if (PROFILE_URL.test(location.pathname)) {
+      const rel = scanRelatives();
+      if (rel) saved.relatives = { ...rel, savedAt: new Date().toISOString() };
+    }
+
+    if (!saved.networks && !saved.relatives) return; // nothing useful yet
+    saved.networks = saved.networks || [];
+    const key = JSON.stringify([saved.networks, saved.details, saved.relatives && [saved.relatives.count, saved.relatives.list]]);
     if (key === lastSaved) return; // nothing changed
     lastSaved = key;
     scans[caseId] = saved;
