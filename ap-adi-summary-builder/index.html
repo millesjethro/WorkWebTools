@@ -1649,22 +1649,25 @@ async function copyReport() {
   lis.forEach((li, k) => {
     const parts = [document.createElement('span')];
     [...li.childNodes].forEach(c => { if (c.nodeName === 'P') parts.push(...c.childNodes.length ? [c] : []); else parts[0].appendChild(c); });
-    const p = document.createElement('p');
-    p.style.cssText = 'margin:0;mso-margin-top-alt:0;mso-margin-bottom-alt:0';
+    const p = document.createDocumentFragment();
     parts.filter(x => x.childNodes.length).forEach((x, j) => {
       if (j) p.append(document.createElement('br'), document.createElement('br'));
       p.append(...x.childNodes);
     });
     if (k === lis.length - 1) { const b = document.createElement('b'); b.append(...p.childNodes); p.append(b); }
     else if (!lis[k + 1].dataset.url) p.append(Object.assign(document.createElement('br'), { className: 'trail' }));
-    li.replaceChildren(p); li.style.margin = '0';
+    li.replaceChildren(p); li.setAttribute('data-li', '');
   });
   n.querySelectorAll('br.trail').forEach(br => br.setAttribute('data-trail', ''));
   n.querySelectorAll('[class], [data-go], [data-entry], [draggable]').forEach(el => { el.removeAttribute('class'); el.removeAttribute('data-go'); el.removeAttribute('data-entry'); el.removeAttribute('draggable'); });
   n.querySelectorAll('[data-url]').forEach(el => el.removeAttribute('data-url'));
-  n.removeAttribute('id'); n.style.cssText = 'font-family:Arial;font-size:11pt';
+  n.removeAttribute('id'); n.style.cssText = 'font-family:Arial;font-size:11pt;margin-top:0;margin-bottom:0';
   // One Shift+Enter break and nothing else: Word keeps a break at the end of a paragraph as a blank line.
-  const html = n.outerHTML.replace(/<br data-trail="">/g, "<br style='mso-special-character:line-break'>");
+  // The text sits right in each bullet (no inner paragraph), and Word's own "auto" spacing before and after
+  // pasted paragraphs is turned off; the browser drops mso- styles set from script, so they go in as text.
+  const NOSPACE = 'margin:0in;margin-top:0in;margin-bottom:0in;mso-margin-top-alt:0in;mso-margin-bottom-alt:0in;mso-para-margin:0in';
+  const html = n.outerHTML.replace(/<br data-trail="">/g, "<br style='mso-special-character:line-break'>")
+    .replace(/<li data-li="">/g, `<li style="${NOSPACE}">`);
   const text = [...$('highlights').children].map((li, k) => (k ? (li.dataset.url ? '\n' : '\n\n') : '') + '• ' + li.innerText.replace(/\n{2,}/g, '\n\n')).join('');
   ui.warn = false;
   try {
