@@ -6,7 +6,6 @@
 <title>Search String Generator</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none'%3E%3Crect width='48' height='48' rx='11' fill='%2318202B'/%3E%3Ccircle cx='20.5' cy='20.5' r='10.5' stroke='%23FFFFFF' stroke-width='3'/%3E%3Cpath d='M15 17.5h11M15 22.5h7' stroke='%23FFFFFF' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M28.2 28.2l6.3 6.3' stroke='%23FF4A5C' stroke-width='3.8' stroke-linecap='round'/%3E%3Cpath d='M34.5 34.5c1.8 1.8 4.6 2.1 5.4-.2.8-2.3-1.6-3.6-.9-5.8.5-1.6 2.2-2.4 3.4-2.1' stroke='%23FF4A5C' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="../assets/theme.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
     :root {
         --ink: #18202B;          /* graphite: text, primary actions */
@@ -540,6 +539,9 @@
 .top-nav a { color: #000; border: 1px solid #000; border-radius: 999px; padding: 6px 14px; background: var(--t-surface); }
 .top-nav a:hover { background: var(--t-hover); text-decoration: none; }
 .top-nav { gap: 8px; align-items: center; }
+.top-nav button { font: inherit; font-size: 14px; font-weight: 600; color: #fff; background: #000; border: 1px solid #000; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.top-nav button:hover:not(:disabled) { background: #2B2B2B; }
+.top-nav button:disabled { background: var(--t-surface); color: var(--t-ink-2); border-color: var(--t-line); cursor: not-allowed; }
 
 /* subject form: canvas column with white fields */
 .sidebar { background: var(--t-canvas); border-right-color: var(--t-rule); }
@@ -607,6 +609,7 @@ footer { border-top-color: var(--t-rule); background: var(--t-canvas); }
     </a>
     <nav class="top-nav" aria-label="Main navigation">
         <a href="../">Home</a>
+        <button type="button" id="exportSheetBtn" disabled title="Generate search strings first">Export Spreadsheet</button>
     </nav>
 </header>
 
@@ -722,7 +725,6 @@ footer { border-top-color: var(--t-rule); background: var(--t-canvas); }
     </main>
 </div>
 
-<footer>Made by Milles Jethro Del Rosario</footer>
 
 <script>
 const ORIGINAL_DOCUMENT_HTML = document.documentElement.outerHTML;
@@ -1411,113 +1413,6 @@ function copyCleanedList(queries, platformName, platformLabel) {
 }
 
 /* =========================================================
-   EXCEL EXPORT
-   ========================================================= */
-
-function getNamePartsLabeled(fullName, lastNameCount = 1) {
-    const parts = nameTokens(fullName, lastNameCount);
-    const n = parts.length;
-    const idx = i => parts[i - 1];
-    const ordinals = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth'];
-    if (n === 0) return [];
-    if (n === 1) return [['First Name', idx(1)]];
-    if (n === 2) return [['First Name', idx(1)], ['Last Name', idx(2)]];
-    const out = [];
-    for (let i = 1; i <= n - 2; i++) {
-        const label = ordinals[i - 1] || `Name Part ${i}`;
-        out.push([`${label} Name`, idx(i)]);
-    }
-    out.push(['Middle Name', idx(n - 1)]);
-    out.push(['Last Name', idx(n)]);
-    return out;
-}
-
-function exportToExcel(querySets, formData) {
-    if (!window.XLSX) {
-        alert('The Excel export library did not load. Check your internet connection and try again.');
-        return;
-    }
-
-    // ---- Sheet 1: Input Details ----
-    const detailRows = [['Field', 'Value']];
-    const section = title => detailRows.push([title, '']);
-    const blank = () => detailRows.push(['', '']);
-
-    section('NAME');
-    getNamePartsLabeled(formData.fullName, formData.lastNameCount).forEach(([label, val]) => detailRows.push([label, val]));
-    blank();
-
-    section('LOCATION');
-    formData.locations.forEach((loc, i) => {
-        detailRows.push([`City ${i + 1}`, loc.city]);
-        detailRows.push([`State ${i + 1}`, loc.state]);
-    });
-    blank();
-
-    section('DATES');
-    if (formData.dobList.length) formData.dobList.forEach((d, i) => detailRows.push([`DOB ${i + 1}`, d.full]));
-    else detailRows.push(['DOB', '']);
-    formData.dateOfLossList.forEach((dol, i) => detailRows.push([`DOL ${i + 1}`, dol.full]));
-    blank();
-
-    section('EMAILS');
-    formData.emails.forEach((e, i) => detailRows.push([`Email ${i + 1}`, e]));
-    blank();
-
-    section('ALIASES');
-    formData.aliasEntries.forEach((a, i) => detailRows.push([`${a.type === 'username' ? 'Username' : 'Alias'} ${i + 1}`, a.value]));
-    blank();
-
-    section('PHONES');
-    formData.phones.forEach((p, i) => detailRows.push([`Phone ${i + 1}`, p]));
-    blank();
-
-    section('EMPLOYERS');
-    formData.employers.forEach((e, i) => detailRows.push([`Employer ${i + 1}`, e]));
-    blank();
-
-    section('SCHOOLS');
-    formData.schools.forEach((s, i) => detailRows.push([`School ${i + 1}`, s]));
-
-    const detailWs = XLSX.utils.aoa_to_sheet(detailRows);
-    detailWs['!cols'] = [{ wch: 20 }, { wch: 34 }];
-
-    // ---- Sheet 2: By Category ----
-    const rows = [['Category', 'Search String']];
-    CATEGORY_ORDER.forEach(category => {
-        (querySets.display[category] || []).forEach(q => rows.push([category, q]));
-    });
-    const ws = XLSX.utils.aoa_to_sheet(rows);
-    ws['!cols'] = [{ wch: 20 }, { wch: 65 }];
-
-    // ---- Sheet 3: By Platform (one social media per column) ----
-    const platformColumns = PLATFORM_LIST.map(p => ({ label: p.label, key: p.key, rows: querySets[p.group] || [] }));
-    const maxRows = platformColumns.reduce((max, c) => Math.max(max, c.rows.length), 0);
-    const platRows = [platformColumns.map(c => c.label)];
-    for (let r = 0; r < maxRows; r++) {
-        platRows.push(platformColumns.map(c => c.rows[r] || ''));
-    }
-    const platWs = XLSX.utils.aoa_to_sheet(platRows);
-    platWs['!cols'] = platformColumns.map(() => ({ wch: 32 }));
-    platformColumns.forEach((col, colIdx) => {
-        col.rows.forEach((q, rowIdx) => {
-            const cellAddr = XLSX.utils.encode_cell({ r: rowIdx + 1, c: colIdx });
-            if (platWs[cellAddr]) {
-                platWs[cellAddr].l = { Target: buildSearchUrl(q, col.key) };
-            }
-        });
-    });
-
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, detailWs, 'Input Details');
-    XLSX.utils.book_append_sheet(wb, platWs, 'By Platform');
-    XLSX.utils.book_append_sheet(wb, ws, 'By Category');
-
-    const safeName = formData.fullName.replace(/[^a-z0-9]+/gi, '_').replace(/^_+|_+$/g, '') || 'search-strings';
-    XLSX.writeFile(wb, `${safeName}.xlsx`);
-}
-
-/* =========================================================
    SAVE TO GOOGLE DRIVE
    Copies the Search Strings template sheet into the signed-in
    person's own Drive, fills its "Search String" input cells
@@ -1677,7 +1572,7 @@ async function saveToGoogleDrive(formData, btn) {
     const tokenPromise = getDriveToken(); // first, while the click still allows a popup
     const label = btn.textContent;
     btn.disabled = true;
-    btn.textContent = 'Copying…';
+    btn.textContent = 'Exporting…';
     try {
         const token = await tokenPromise;
         const name = `Search Strings - ${formData.fullName}`;
@@ -1688,7 +1583,7 @@ async function saveToGoogleDrive(formData, btn) {
             body: JSON.stringify({ values }),
         });
         const url = `https://docs.google.com/spreadsheets/d/${copy.id}/edit`;
-        showToast('Copied to your Google Drive');
+        showToast('Spreadsheet saved to your Google Drive');
         btn.disabled = false;
         if (!window.open(url, '_blank')) {
             // The browser blocked the new tab: let the next click open it
@@ -1700,7 +1595,7 @@ async function saveToGoogleDrive(formData, btn) {
     } catch (e) {
         btn.disabled = false;
         btn.textContent = label;
-        alert('Could not copy to Google Sheet: ' + e.message);
+        alert('Could not export the spreadsheet: ' + e.message);
     }
 }
 
@@ -1708,7 +1603,22 @@ async function saveToGoogleDrive(formData, btn) {
    RENDER
    ========================================================= */
 
+// Export Spreadsheet (top bar) works on the last generated results
+let lastFormData = null;
+const exportSheetBtn = document.getElementById('exportSheetBtn');
+function setExportReady(formData) {
+    lastFormData = formData || null;
+    exportSheetBtn.disabled = !lastFormData;
+    exportSheetBtn.title = lastFormData
+        ? 'Make your own copy of the Search Strings sheet in your Google Drive, filled in with these details'
+        : 'Generate search strings first';
+    delete exportSheetBtn.dataset.sheetUrl;
+    exportSheetBtn.textContent = 'Export Spreadsheet';
+}
+exportSheetBtn.addEventListener('click', () => { if (lastFormData) saveToGoogleDrive(lastFormData, exportSheetBtn); });
+
 function showEmptyState() {
+    setExportReady(null);
     document.getElementById('results').innerHTML = `
         <div class="empty-state">
             <strong>No search strings yet</strong>
@@ -1726,8 +1636,9 @@ function renderResults(querySets, formData) {
         showEmptyState();
         return;
     }
+    setExportReady(formData);
 
-    // action bar — round copy buttons, then the file buttons, then the filter
+    // action bar — round copy buttons, then the filter
     const actionBar = document.createElement('div');
     actionBar.className = 'action-bar';
     const topRow = document.createElement('div');
@@ -1749,20 +1660,6 @@ function renderResults(querySets, formData) {
     });
     topRow.appendChild(iconRow);
 
-    const fileBtns = document.createElement('div');
-    fileBtns.className = 'file-btns';
-    const exportBtn = document.createElement('button');
-    exportBtn.className = 'export-btn';
-    exportBtn.textContent = 'Export to Excel';
-    exportBtn.addEventListener('click', () => exportToExcel(querySets, formData));
-    const driveBtn = document.createElement('button');
-    driveBtn.className = 'export-btn';
-    driveBtn.textContent = 'Copy to Google Sheet';
-    driveBtn.title = 'Make your own copy of the Search Strings sheet in your Google Drive, filled in with these details';
-    driveBtn.addEventListener('click', () => saveToGoogleDrive(formData, driveBtn));
-    fileBtns.appendChild(exportBtn);
-    fileBtns.appendChild(driveBtn);
-    topRow.appendChild(fileBtns);
     actionBar.appendChild(topRow);
 
     // filter row
