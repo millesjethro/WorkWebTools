@@ -4,7 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Search String Generator</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none'%3E%3Crect width='48' height='48' rx='11' fill='%2318202B'/%3E%3Ccircle cx='20.5' cy='20.5' r='10.5' stroke='%23FFFFFF' stroke-width='3'/%3E%3Cpath d='M15 17.5h11M15 22.5h7' stroke='%23FFFFFF' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M28.2 28.2l6.3 6.3' stroke='%23FF4A5C' stroke-width='3.8' stroke-linecap='round'/%3E%3Cpath d='M34.5 34.5c1.8 1.8 4.6 2.1 5.4-.2.8-2.3-1.6-3.6-.9-5.8.5-1.6 2.2-2.4 3.4-2.1' stroke='%23FF4A5C' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2215%22 fill=%22%23334B62%22/%3E%3Cpath d=%22M13 16.5l8.6 27 10.4-20 10.4 20 8.6-27%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%227%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Crect x=%2213%22 y=%2249%22 width=%2238%22 height=%225.5%22 rx=%222.75%22 fill=%22%23E2CEA5%22/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="../assets/logo-180.png">
 <link rel="stylesheet" href="../assets/theme.css">
 <style>
     :root {
@@ -592,7 +593,7 @@ footer { border-top-color: var(--t-rule); background: var(--t-canvas); }
 
 /* site bar: the WWT mark leads every page of the site and links home, like the home page */
 .brand svg { display: none; }
-.brand::before { content: "WWT"; display: grid; place-items: center; height: 30px; padding: 0 8px; border-radius: 8px; background: #334B62; color: #fff; font: 900 12.5px/1 var(--t-font); letter-spacing: .02em; flex: none; }
+.brand::before { content: ""; width: 32px; height: 32px; flex: none; border-radius: 8px; background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2215%22 fill=%22%23334B62%22/%3E%3Cpath d=%22M13 16.5l8.6 27 10.4-20 10.4 20 8.6-27%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%227%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Crect x=%2213%22 y=%2249%22 width=%2238%22 height=%225.5%22 rx=%222.75%22 fill=%22%23E2CEA5%22/%3E%3C/svg%3E") center / 32px 32px no-repeat; }
 .brand-text h1 { font-size: 18px; line-height: 1; letter-spacing: -0.02em; }
 .brand-text p { margin-top: 4px; }
 .top-nav a { min-height: 36px; display: inline-flex; align-items: center; font-weight: 600; }

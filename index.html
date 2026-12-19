@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Work Web Tools</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2215%22 fill=%22%23334B62%22/%3E%3Cpath d=%22M13 16.5l8.6 27 10.4-20 10.4 20 8.6-27%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%227%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Crect x=%2213%22 y=%2249%22 width=%2238%22 height=%225.5%22 rx=%222.75%22 fill=%22%23E2CEA5%22/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="assets/logo-180.png">
   <link rel="stylesheet" href="assets/theme.css">
   <style>
     * { box-sizing: border-box; }
@@ -18,7 +20,7 @@
     .sitebar { position: sticky; top: 0; z-index: 5; background: rgba(229, 223, 216, .92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--t-rule); }
     .sitebar .wrap { display: flex; align-items: center; gap: 12px; height: 60px; }
     .mark { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 800; letter-spacing: -0.01em; }
-    .mark b { display: grid; place-items: center; height: 30px; padding: 0 8px; border-radius: 8px; background: #334B62; color: #fff; font-size: 12.5px; font-weight: 900; letter-spacing: .02em; }
+    .mark img { display: block; border-radius: 8px; }
     .jump { margin-left: auto; display: flex; gap: 4px; }
     .jump a { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 14px; color: var(--t-ink-2); }
     .jump a:hover { background: var(--t-surface); color: #15191E; }
@@ -127,7 +129,7 @@
 <body>
   <header class="sitebar">
     <div class="wrap">
-      <a class="mark" href="./" aria-label="Work Web Tools home"><b>WWT</b><span>Work Web Tools</span></a>
+      <a class="mark" href="./" aria-label="Work Web Tools home"><img src="assets/logo.svg" width="32" height="32" alt=""><span>Work Web Tools</span></a>
       <nav class="jump" aria-label="Sections">
         <a href="#tools-sec"><span>Tools</span><small id="n-tools"></small></a>
         <a href="#ext-sec"><span>Extensions</span><small id="n-ext"></small></a>
