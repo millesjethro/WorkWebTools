@@ -1663,10 +1663,8 @@ async function copyReport() {
   n.querySelectorAll('[class], [data-go], [data-entry], [draggable]').forEach(el => { el.removeAttribute('class'); el.removeAttribute('data-go'); el.removeAttribute('data-entry'); el.removeAttribute('draggable'); });
   n.querySelectorAll('[data-url]').forEach(el => el.removeAttribute('data-url'));
   n.removeAttribute('id'); n.style.cssText = 'font-family:Arial;font-size:11pt';
-  // Word's own markup for a break at the end of a paragraph: browsers (and Docs) drop a lone trailing <br>,
-  // so Word writes a second one that only non-Word readers see.
-  const LB = "<br style='mso-special-character:line-break'>";
-  const html = n.outerHTML.replace(/<br data-trail="">/g, `${LB}<![if !supportLineBreakNewLine]>${LB}<![endif]>`);
+  // One Shift+Enter break and nothing else: Word keeps a break at the end of a paragraph as a blank line.
+  const html = n.outerHTML.replace(/<br data-trail="">/g, "<br style='mso-special-character:line-break'>");
   const text = [...$('highlights').children].map((li, k) => (k ? (li.dataset.url ? '\n' : '\n\n') : '') + '• ' + li.innerText.replace(/\n{2,}/g, '\n\n')).join('');
   ui.warn = false;
   try {
