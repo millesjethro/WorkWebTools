@@ -8,8 +8,8 @@
 
 :root {
   --t-font: "Schibsted Grotesk", system-ui, sans-serif;
-  --t-canvas: #E8E8E6; --t-surface: #FFFFFF; --t-ink: #000; --t-ink-2: #4A4A47; --t-line: #8E8E88; --t-rule: #C9C9C4; --t-line-soft: #DEDEDA;
-  --t-desk: #D3D3CE; --t-hover: #F0F0EC; --t-hi: #FFE14D; --t-gap: #B3261E; --t-focus: #2357D9;
+  --t-canvas: #E5DFD8; --t-surface: #FFFFFF; --t-ink: #334B62; --t-ink-2: #5A6168; --t-line: #A0A09D; --t-rule: #CEC7BE; --t-line-soft: #DCD6CE;
+  --t-desk: #D7D0C7; --t-hover: #F2EEE9; --t-hi: #E2CEA5; --t-gap: #B3261E; --t-focus: #698BA8;
   --t-r-field: 12px; --t-r-card: 20px;
 }
-::selection { background: var(--t-hi); color: #000; }
+::selection { background: var(--t-hi); color: #334B62; }
