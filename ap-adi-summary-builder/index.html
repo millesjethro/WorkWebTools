@@ -553,9 +553,14 @@ const KINDS_GOOGLE = [['pse', 'Search results'], ['review', 'Google review'], ['
 // Information type for search results: [key, box label, words in the report]
 const INFO = [['personal', 'Personal', 'personal'], ['employment', 'Employment', 'employment related'], ['criminal', 'Criminal', 'criminal related'],
   ['lawsuit', 'Lawsuit', 'lawsuit related'], ['education', 'Education', 'education related'], ['other', 'Others', '']];
+// every count the built-in sites show on a profile: Facebook friends / followers / following, YouTube subscribers,
+// LinkedIn connections, Pinterest pins and boards, Strava activities, Foursquare tips and lists, and so on
 const COUNTS = [['posts', 'Posts'], ['photos', 'Photos'], ['videos', 'Videos'], ['reels', 'Reels'], ['friends', 'Friends'],
-  ['followers', 'Followers'], ['followings', 'Following'], ['likes', 'Likes'], ['check-ins', 'Check-ins'], ['reviews', 'Reviews']];
-const SINGULAR = { followings: 'following', 'check-ins': 'check-in' };
+  ['followers', 'Followers'], ['followings', 'Following'], ['likes', 'Likes'], ['check-ins', 'Check-ins'], ['reviews', 'Reviews'],
+  ['subscribers', 'Subscribers'], ['views', 'Views'], ['shorts', 'Shorts'], ['playlists', 'Playlists'], ['connections', 'Connections'],
+  ['pins', 'Pins'], ['boards', 'Boards'], ['monthly views', 'Monthly views'], ['activities', 'Activities'], ['kudos', 'Kudos'],
+  ['clubs', 'Clubs'], ['tips', 'Tips'], ['lists', 'Lists'], ['reposts', 'Reposts'], ['favorites', 'Favorites']];
+const SINGULAR = { followings: 'following', 'check-ins': 'check-in', activities: 'activity', kudos: 'kudos' };
 const PRESET = ['posts', 'photos', 'friends', 'likes'];
 const IDS = ['ids', 'Identified by', 'first and last name, age, and location', 'rich'];
 const FOUND_BY = ['ids', 'Found by', 'first and last name and location', 'rich'];
@@ -651,7 +656,9 @@ const DEMO_ROWS = [['cFrom', [['dFrom', 'From (city, state)']]], ['cLives', [['d
   ['cWork', [['dWork', 'Nature of work'], ['dEmployer', 'Employer']]], ['cSchool', [['dSchool', 'Studied at (school)']]]];
 const sameCity = (a, b) => a.toLowerCase().replace(/[^a-z0-9]/g, '') === b.toLowerCase().replace(/[^a-z0-9]/g, '');
 // built-in sites: From / Lives in / work / school. Classmates: education. ZoomInfo: work and school. Other added sites: one listed location.
-const infoBoxOf = name => BUILT_IN.some(x => x[0] === name) ? 'demo' : /^classmates(\.com)?$/i.test(name.trim()) ? 'edu'
+// Instagram, TikTok and Twitter have no Other Information: only a listed location.
+const LOCATION_ONLY = new Set(['Instagram', 'TikTok', 'Twitter']);
+const infoBoxOf = name => LOCATION_ONLY.has(name) ? 'location' : BUILT_IN.some(x => x[0] === name) ? 'demo' : /^classmates(\.com)?$/i.test(name.trim()) ? 'edu'
   : /^zoom\s*info(\.com)?$/i.test(name.trim()) ? 'work' : 'location';
 function aboutText(e) {
   const box = infoBoxOf(e.platform);
@@ -1127,7 +1134,7 @@ function countsField(e, label) {
 
 function demoField(e) {
   const box = infoBoxOf(e.platform), input = (k, ph) => `<input type="text" id="f-${k}" data-f="${k}" value="${esc(e[k] || '')}" placeholder="${ph}" aria-label="${ph}">`;
-  if (box === 'location') return `<fieldset class="demo arrest"><legend>Location</legend>${input('locListed', 'Listed location (City, State)')}</fieldset>`;
+  if (box === 'location') return `<fieldset class="demo arrest"><legend>Listed Location</legend>${input('locListed', 'Listed location (City, State)')}</fieldset>`;
   if (box === 'edu') return `<fieldset class="demo arrest"><legend>Education details</legend><div class="row2">${input('eduSchool', 'School name')}${input('eduYear', 'Class of (year)')}</div></fieldset>`;
   const rows = box === 'work' ? DEMO_ROWS.filter(([c]) => c === 'cWork' || c === 'cSchool') : DEMO_ROWS;
   const row = ([c, inputs]) => `<div class="demo-row">
@@ -1634,24 +1641,36 @@ $('undoClear').addEventListener('click', () => {
 async function copyReport() {
   const n = $('highlights').cloneNode(true);
   n.querySelectorAll('mark').forEach(m => m.replaceWith(...m.childNodes));
-  // A blank line after every bullet (Word and Docs keep paragraph spacing), except a Chubbs "URL:"
-  // bullet, which sits right under its finding.
+  // Spacing is a line break (Shift+Enter), not paragraph spacing: every bullet but the last ends with one
+  // break, which shows as the blank line before the next bullet. A finding stays right on top of its Chubbs
+  // "URL:" bullet, with no break. Inside a bullet (Google findings grouped by sets of identifiers) the parts
+  // are split by two breaks: one ends the line, one leaves the blank line.
   const lis = [...n.children];
   lis.forEach((li, k) => {
-    const after = k < lis.length - 1 && !lis[k + 1].dataset.url ? '11pt' : '0';
-    li.style.margin = '0'; li.style.marginBottom = after;
-    const ps = [...li.querySelectorAll('p')], lead = document.createElement('p');
-    while (li.firstChild && li.firstChild.nodeName !== 'P') lead.appendChild(li.firstChild);
-    li.prepend(lead);
-    [lead, ...ps].forEach((p, j, all) => { p.style.cssText = `margin:0 0 ${j === all.length - 1 ? after : '11pt'};mso-margin-top-alt:0;mso-margin-bottom-alt:${j === all.length - 1 ? after : '11pt'}`; });
+    const parts = [document.createElement('span')];
+    [...li.childNodes].forEach(c => { if (c.nodeName === 'P') parts.push(...c.childNodes.length ? [c] : []); else parts[0].appendChild(c); });
+    const p = document.createElement('p');
+    p.style.cssText = 'margin:0;mso-margin-top-alt:0;mso-margin-bottom-alt:0';
+    parts.filter(x => x.childNodes.length).forEach((x, j) => {
+      if (j) p.append(document.createElement('br'), document.createElement('br'));
+      p.append(...x.childNodes);
+    });
+    if (k === lis.length - 1) { const b = document.createElement('b'); b.append(...p.childNodes); p.append(b); }
+    else if (!lis[k + 1].dataset.url) p.append(Object.assign(document.createElement('br'), { className: 'trail' }));
+    li.replaceChildren(p); li.style.margin = '0';
   });
+  n.querySelectorAll('br.trail').forEach(br => br.setAttribute('data-trail', ''));
   n.querySelectorAll('[class], [data-go], [data-entry], [draggable]').forEach(el => { el.removeAttribute('class'); el.removeAttribute('data-go'); el.removeAttribute('data-entry'); el.removeAttribute('draggable'); });
-  n.querySelectorAll('li:last-child > p').forEach(p => { p.innerHTML = `<b>${p.innerHTML}</b>`; });
+  n.querySelectorAll('[data-url]').forEach(el => el.removeAttribute('data-url'));
   n.removeAttribute('id'); n.style.cssText = 'font-family:Arial;font-size:11pt';
+  // Word's own markup for a break at the end of a paragraph: browsers (and Docs) drop a lone trailing <br>,
+  // so Word writes a second one that only non-Word readers see.
+  const LB = "<br style='mso-special-character:line-break'>";
+  const html = n.outerHTML.replace(/<br data-trail="">/g, `${LB}<![if !supportLineBreakNewLine]>${LB}<![endif]>`);
   const text = [...$('highlights').children].map((li, k) => (k ? (li.dataset.url ? '\n' : '\n\n') : '') + '• ' + li.innerText.replace(/\n{2,}/g, '\n\n')).join('');
   ui.warn = false;
   try {
-    await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([n.outerHTML], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
+    await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
     ui.copiedAt = new Date(); ui.edited = false; renderStatus();
   } catch {
     try { await navigator.clipboard.writeText(text); ui.copiedAt = new Date(); ui.edited = false; renderStatus(); $('status').textContent += ' (Plain text only.)'; }
@@ -1961,6 +1980,8 @@ window.postMessage({ type: 'network-transfer:request' }, location.origin === 'nu
   console.assert(ab({ platform: 'Classmates', eduSchool: 'Lincoln High School', eduYear: '2005' }) === 'She studied at Lincoln High School and is part of the class of 2005. '
     && ab({ platform: 'classmates.com', eduSchool: 'Lincoln High School' }) === 'She studied at Lincoln High School. ', 'classmates');
   console.assert(ab({ platform: 'ZoomInfo', cFrom: 1, dFrom: 'Miami', cWork: 1, dWork: 'nurse', dEmployer: 'Mercy' }) === 'She works as a nurse at Mercy. ', 'zoominfo: work only');
+  console.assert(['Instagram', 'TikTok', 'Twitter'].every(p => ab({ platform: p, locListed: 'Miami, Florida', cLives: 1, dLives: 'Tampa, Florida' }) === "The subject's listed location is Miami, Florida. ")
+    && ab({ platform: 'Facebook', cLives: 1, dLives: 'Tampa, Florida' }) === 'The subject is currently living in Tampa, Florida. ', 'Instagram, TikTok, Twitter: listed location only');
   console.assert(ab({ platform: 'Snapchat', locListed: 'Miami, Florida' }) === "The subject's listed location is Miami, Florida. " && ab({ platform: 'Snapchat' }) === '', 'added site location');
   S.hasRel = true; S.relHasRH = false;
   S.rels = [{ name: 'Mary Jane', url: '', kind: 'associate' }];
