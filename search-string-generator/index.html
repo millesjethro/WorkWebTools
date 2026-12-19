@@ -1520,6 +1520,158 @@ function exportToExcel(querySets, formData) {
 }
 
 /* =========================================================
+   SAVE TO GOOGLE DRIVE
+   Copies the Search Strings template sheet into the signed-in
+   person's own Drive, fills its "Search String" input cells
+   (C3:C97) and opens the copy. The sheet's own formulas build
+   the search strings and links from those cells.
+   Setup: fill in the four values below (see the PR description).
+   ========================================================= */
+
+const GDRIVE = {
+    clientId: '346313879864-1gb9r5cnimrdjiv9npoddpc50aenqg1p.apps.googleusercontent.com', // OAuth client ID, ends in .apps.googleusercontent.com
+    apiKey: 'AIzaSyCOgvPyzaSsgiwDXZNQmn3E-PmdJIvEO1E', // API key, restricted to this site and the Google Picker API
+    appId: '346313879864', // Google Cloud project number
+    templateId: '1FugF_CJeHVwONK5rwj-QznhESMPn0MDdcWwYuCcl1Bs',
+    scope: 'https://www.googleapis.com/auth/drive.file',
+};
+const gdriveReady = () => !!(GDRIVE.clientId && GDRIVE.apiKey && GDRIVE.appId && GDRIVE.templateId);
+
+function loadScriptOnce(src) {
+    return new Promise((resolve, reject) => {
+        if (document.querySelector(`script[src="${src}"]`)) return resolve();
+        const s = document.createElement('script');
+        s.src = src; s.async = true;
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('Could not load ' + src));
+        document.head.appendChild(s);
+    });
+}
+
+let gdriveToken = null; // { value, expiresAt }
+
+function getDriveToken() {
+    if (gdriveToken && Date.now() < gdriveToken.expiresAt - 60000) return Promise.resolve(gdriveToken.value);
+    return loadScriptOnce('https://accounts.google.com/gsi/client').then(() => new Promise((resolve, reject) => {
+        const client = google.accounts.oauth2.initTokenClient({
+            client_id: GDRIVE.clientId,
+            scope: GDRIVE.scope,
+            callback: (resp) => {
+                if (resp.error) return reject(new Error(resp.error_description || resp.error));
+                gdriveToken = { value: resp.access_token, expiresAt: Date.now() + (resp.expires_in || 3600) * 1000 };
+                resolve(gdriveToken.value);
+            },
+            error_callback: (err) => reject(new Error(err && err.type === 'popup_closed' ? 'Sign-in was closed.' : 'Google sign-in failed.')),
+        });
+        client.requestAccessToken();
+    }));
+}
+
+async function gapiFetch(url, token, options = {}) {
+    const resp = await fetch(url, {
+        ...options,
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(options.headers || {}) },
+    });
+    if (!resp.ok) {
+        let msg = `${resp.status}`;
+        try { msg = (await resp.json()).error.message || msg; } catch (e) { /* keep status */ }
+        const err = new Error(msg); err.status = resp.status; throw err;
+    }
+    return resp.json();
+}
+
+// With the drive.file permission the tool may only open files the person has picked.
+// The first time, Google's file picker opens on the template so they can grant that once.
+function pickTemplate(token) {
+    return loadScriptOnce('https://apis.google.com/js/api.js')
+        .then(() => new Promise((resolve) => gapi.load('picker', resolve)))
+        .then(() => new Promise((resolve, reject) => {
+            const view = new google.picker.DocsView(google.picker.ViewId.SPREADSHEETS).setFileIds(GDRIVE.templateId).setMode(google.picker.DocsViewMode.LIST);
+            const picker = new google.picker.PickerBuilder()
+                .setTitle('Select the Search Strings template to allow copying it')
+                .addView(view)
+                .setOAuthToken(token)
+                .setDeveloperKey(GDRIVE.apiKey)
+                .setAppId(GDRIVE.appId)
+                .setCallback((data) => {
+                    if (data.action === google.picker.Action.PICKED) resolve();
+                    else if (data.action === google.picker.Action.CANCEL) reject(new Error('The template was not selected, so no copy was made.'));
+                })
+                .build();
+            picker.setVisible(true);
+        }));
+}
+
+async function copyTemplate(token, name) {
+    const url = `https://www.googleapis.com/drive/v3/files/${GDRIVE.templateId}/copy?supportsAllDrives=true&fields=id`;
+    const body = JSON.stringify({ name });
+    try {
+        return await gapiFetch(url, token, { method: 'POST', body });
+    } catch (e) {
+        if (e.status !== 404 && e.status !== 403) throw e;
+        await pickTemplate(token);
+        return gapiFetch(url, token, { method: 'POST', body });
+    }
+}
+
+// Values for 'Search String'!C3:C97, one per row, in the template's order.
+function templateColumn(formData) {
+    const raw = (sel) => [...document.querySelectorAll(sel)].map(i => i.value.trim()).filter(Boolean);
+    const slots = (list, n) => Array.from({ length: n }, (_, i) => list[i] || '');
+    const parts = nameTokens(formData.fullName, formData.lastNameCount);
+    const first = parts.length ? parts[0] : '';
+    const last = parts.length > 1 ? parts[parts.length - 1] : '';
+    const middle = parts.length > 2 ? parts.slice(1, -1).join(' ') : '';
+    const locs = slots(formData.locations, 5).flatMap(l => [l ? l.city : '', l ? l.state : '']);
+    const aliases = formData.aliasEntries.filter(a => a.type === 'alias').map(a => a.value);
+    const usernames = formData.aliasEntries.filter(a => a.type === 'username').map(a => a.value);
+    // The template adds "+1-" in front of each phone number itself
+    const phones = formData.phones.map(p => p.replace(/^\s*\+?1[\s.-]+/, ''));
+    return [
+        first, middle, last,                       // C3:C5
+        ...locs,                                   // C6:C15
+        raw('.dob-date')[0] || '',                 // C16
+        ...slots(formData.employers, 10),          // C17:C26
+        ...slots(formData.schools, 10),            // C27:C36
+        raw('.dol-date')[0] || '',                 // C37
+        ...slots(aliases, 10),                     // C38:C47
+        ...slots(phones, 10),                      // C48:C57
+        ...slots(formData.emails, 20),             // C58:C77
+        ...slots(usernames, 20),                   // C78:C97
+    ];
+}
+
+async function saveToGoogleDrive(formData, btn) {
+    if (!gdriveReady()) {
+        alert('Saving to Google Drive is not set up on this site yet.');
+        return;
+    }
+    const label = btn.textContent;
+    const win = window.open('', '_blank'); // opened now so the browser doesn't block it later
+    btn.disabled = true;
+    btn.textContent = 'Saving to Drive…';
+    try {
+        const token = await getDriveToken();
+        const name = `Search Strings - ${formData.fullName}`;
+        const copy = await copyTemplate(token, name);
+        const values = templateColumn(formData).map(v => [v]);
+        await gapiFetch(`https://sheets.googleapis.com/v4/spreadsheets/${copy.id}/values/${encodeURIComponent("'Search String'!C3:C97")}?valueInputOption=RAW`, token, {
+            method: 'PUT',
+            body: JSON.stringify({ values }),
+        });
+        const url = `https://docs.google.com/spreadsheets/d/${copy.id}/edit`;
+        if (win) win.location.href = url; else window.open(url, '_blank');
+        showToast('Saved to your Google Drive');
+    } catch (e) {
+        if (win) win.close();
+        alert('Could not save to Google Drive: ' + e.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = label;
+    }
+}
+
+/* =========================================================
    RENDER
    ========================================================= */
 
@@ -1586,6 +1738,12 @@ function renderResults(querySets, formData) {
     filterRow.appendChild(filterInput);
     filterRow.appendChild(expandToggle);
     filterRow.appendChild(exportBtn);
+    const driveBtn = document.createElement('button');
+    driveBtn.className = 'export-btn';
+    driveBtn.textContent = 'Save to my Google Drive';
+    driveBtn.title = 'Make your own copy of the Search Strings sheet, filled in with these details';
+    driveBtn.addEventListener('click', () => saveToGoogleDrive(formData, driveBtn));
+    filterRow.appendChild(driveBtn);
     actionBar.appendChild(filterRow);
 
     resultsEl.appendChild(actionBar);
