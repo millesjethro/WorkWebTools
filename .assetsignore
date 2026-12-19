@@ -14,3 +14,4 @@ node_modules
 
 # not part of the site
 wrangler.jsonc
+tools
