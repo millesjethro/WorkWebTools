@@ -28,9 +28,9 @@
   async function send() {
     const { scans = {} } = await chrome.storage.local.get('scans');
     const list = Object.values(scans)
-      .filter((s) => s && s.networks)
+      .filter((s) => s && (s.networks || s.relatives))
       .sort((a, b) => String(b.scannedAt || '').localeCompare(String(a.scannedAt || '')))
-      .map((s) => ({ caseId: s.caseId, subject: s.subject, scannedAt: s.scannedAt, networks: rows(s) }));
+      .map((s) => ({ caseId: s.caseId, subject: s.subject, scannedAt: s.scannedAt, networks: rows(s), relatives: s.relatives ? { count: s.relatives.count, list: s.relatives.list || [] } : null }));
     window.postMessage({ type: 'network-transfer:scans', scans: list }, location.origin);
   }
 

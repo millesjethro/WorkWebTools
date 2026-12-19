@@ -1188,7 +1188,7 @@ function urlHint(val) {
 function renderRels() {
   $('rels').innerHTML = S.rels.map((r, i) => `
     <div class="rel-row">
-      <span class="rel-tag">${r.kind === 'associate' ? 'Associate' : 'Relative'}</span>
+      <span class="rel-tag"${r.rel ? ` title="${esc(r.rel)}"` : ''}>${r.kind === 'associate' ? 'Associate' : 'Relative'}</span>
       <input type="text" data-rel="${i}" data-rk="name" value="${esc(r.name)}" placeholder="Name" aria-label="${r.kind === 'associate' ? 'Associate' : 'Relative'} ${i + 1} name">
       <div><input type="url" data-rel="${i}" data-rk="url" value="${esc(r.url)}" placeholder="Profile URL" aria-label="${r.kind === 'associate' ? 'Associate' : 'Relative'} ${i + 1} profile URL"${badUrl(r.url) ? ' aria-invalid="true"' : ''}>${urlHint(r.url)}</div>
       <button type="button" class="rm" data-delrel="${i}" aria-label="Remove ${esc(r.name || 'this relative')}" ${S.rels.length > 1 ? '' : 'disabled'}>${ico('x')}</button>
@@ -1717,7 +1717,10 @@ function ntPreview() {
     `<span>${esc(kindLabel(e))}${e.sites ? ' · ' + esc(richText(e.sites)) : ''}${e.ids ? '' : ' · <i>no identifiers yet</i>'}</span>` +
     `<small>${have.has(e.nt) ? 'already filled' : e.platform === 'Google' ? (e.possible ? 'Possible Match' : 'Match') : esc(n.matchStatus || n.status || '')}</small></li>`; }).join('') ||
     '<li>No Match or Possible Match networks in this case.</li>';
-  $('ntFill').disabled = !rows.some(r => !have.has(r.e.nt));
+  const rel = scan.relatives && Array.isArray(scan.relatives.list) ? scan.relatives.list.filter(p => p.name) : null;
+  list.innerHTML += rel ? `<li><b>Relatives</b><span>${rel.length ? rel.map(p => esc(p.name) + (p.connection ? ` (${esc(p.connection)})` : '')).join(', ') : 'none found'}</span><small>${rel.length} found</small></li>`
+    : '<li class="old"><b>Relatives</b><span><i>Profile Information page not opened</i></span><small></small></li>';
+  $('ntFill').disabled = !rows.some(r => !have.has(r.e.nt)) && !ntRelsNew(scan);
 }
 // fresh: start a new report first (the extension's Send), keeping only the format choices
 function ntFill(scan, fresh = false) {
@@ -1728,8 +1731,11 @@ function ntFill(scan, fresh = false) {
   }
   const have = new Set(S.entries.map(e => e.nt).filter(Boolean));
   const add = scan.networks.flatMap(n => ntEntries(n, scan.caseId)).filter(e => !have.has(e.nt));
-  if (!add.length) { if (fresh) renderAll(); $('status').textContent = `Nothing new to fill from case ${scan.caseId || ''}: every network is already here.`; return; }
+  const relAdd = ntRelsNew(scan);
+  if (!add.length && !relAdd) { if (fresh) renderAll(); $('status').textContent = `Nothing new to fill from case ${scan.caseId || ''}: every network is already here.`; return; }
   if (!fresh) { keepUndo(); ui.removed = []; }
+  const relNote = relAdd ? ntRelsApply(relAdd) : '';
+  if (!add.length) { renderAll(); offerUndo(`Filled ${relNote} from case ${scan.caseId || ''}.`); return; }
   for (const e of add) {
     if (!allSites().some(s => s[0] === e.platform)) S.custom.push([e.platform, domainFor(e.platform)]);
     e.seq = nextSeq(); S.entries.push(e);
@@ -1738,7 +1744,32 @@ function ntFill(scan, fresh = false) {
   renderAll();
   const empty = add.filter(e => !e.ids).length;
   offerUndo(`${fresh ? 'New report for ' : 'Filled ' + add.length + ' finding' + (add.length === 1 ? '' : 's') + ' from case '}${scan.caseId || ''}${fresh && scan.subject ? ' - ' + scan.subject : ''}${fresh ? `: ${add.length} finding${add.length === 1 ? '' : 's'}` : ''}.` +
-    (empty ? ` ${empty} still need${empty === 1 ? 's' : ''} identifiers (${empty === 1 ? 'its network page was' : 'their network pages were'} not opened).` : ''));
+    (empty ? ` ${empty} still need${empty === 1 ? 's' : ''} identifiers (${empty === 1 ? 'its network page was' : 'their network pages were'} not opened).` : '') +
+    (relNote ? ` Added ${relNote}.` : ''));
+}
+// Relatives and associates the extension read from the case's Profile Information page.
+// Returns what is new (people not already listed), or null when there is nothing to change.
+// A page that lists nobody sets "Relatives found" to No when nobody is typed in yet.
+function ntRelsNew(scan) {
+  const r = scan && scan.relatives;
+  if (!r || !Array.isArray(r.list)) return null;
+  const list = r.list.map(p => ({ name: String(p.name || '').trim(), url: normUrl(String(p.url || '').trim()), kind: p.kind === 'associate' ? 'associate' : undefined, rel: String(p.connection || '').trim() }))
+    .filter(p => p.name);
+  const typed = S.rels.filter(x => x.name.trim() || x.url.trim());
+  if (!list.length) return !typed.length && S.hasRel ? { list: [], none: true } : null;
+  const key = x => x.name.trim().toLowerCase() + '|' + (x.url || '').trim().toLowerCase().replace(/\/+$/, '');
+  const seen = new Set(typed.map(key)), byName = new Set(typed.map(x => x.name.trim().toLowerCase()));
+  const add = list.filter(p => !seen.has(key(p)) && !(byName.has(p.name.toLowerCase()) && !p.url));
+  return add.length || !S.hasRel ? { list: add } : null;
+}
+function ntRelsApply(r) {
+  if (r.none) { S.hasRel = false; syncTop(); return 'no relatives (none were found)'; }
+  S.hasRel = true;
+  S.rels = S.rels.filter(x => x.name.trim() || x.url.trim()).concat(r.list);
+  if (!S.rels.length) S.rels = [{ name: '', url: '' }];
+  syncTop();
+  const nA = r.list.filter(p => p.kind === 'associate').length, nR = r.list.length - nA;
+  return [nR && `${nR} relative${nR === 1 ? '' : 's'}`, nA && `${nA} associate${nA === 1 ? '' : 's'}`].filter(Boolean).join(' and ') || 'relatives';
 }
 $('ntBtn').addEventListener('click', () => {
   nt.pasted = null; $('ntJson').value = ''; $('ntJson').removeAttribute('aria-invalid');

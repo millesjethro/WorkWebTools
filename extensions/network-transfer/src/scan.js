@@ -208,3 +208,57 @@ function parseProfileSummary(doc = document) {
     return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   }
 }
+
+// Reads the Relatives and Associates box on the case's Profile Information page
+// (…/webform/{Case_Number}/profile_information).
+//
+// div#relatives:nth-of-type(4) > p              -> how many were found
+// div#relatives:nth-of-type(4) > ul > li:nth-of-type(n)
+//                                                -> one person: name, how they are
+//                                                   connected, and a profile link
+// Returns null when the box is not on the page (yet).
+function scanRelatives(doc = document) {
+  const box = doc.querySelector('div#relatives:nth-of-type(4)') || doc.querySelector('div#relatives');
+  if (!box) return null;
+  const clean = (s) => String(s || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+  const isUrl = (s) => /^(https?:\/\/|www\.)\S+$/i.test(s);
+
+  const countText = clean(box.querySelector(':scope > p')?.textContent);
+  const num = countText.match(/\d+/);
+  let count = num ? +num[0] : /\bno\b|\bnone\b|\bnot\b/i.test(countText) ? 0 : null;
+
+  const list = [...box.querySelectorAll(':scope > ul > li')].map((li) => {
+    const a = [...li.querySelectorAll('a[href]')].find((x) => /^https?:\/\//i.test(x.getAttribute('href').trim()));
+    const url = a ? a.getAttribute('href').trim() : (clean(li.textContent).match(/https?:\/\/\S+/i) || [''])[0];
+    const linkText = a ? clean(a.textContent) : '';
+    const noise = (t) => isUrl(t) || /^(view\s+)?(profile|profile link|link|open|visit|see profile)$/i.test(t) ||
+      /^(connection|connected as|relationship|relation|name|profile link|url)$/i.test(t);
+
+    // Every piece of text on the line, each text node on its own, split at separators.
+    const segs = [];
+    const walker = doc.createTreeWalker(li, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      clean(n.textContent).replace(/(https?:\/\/|www\.)\S+/gi, ' ').split(/\s*(?:\||[-–—]\s|:\s*|\(|\)|,|•)\s*/).map(clean).forEach((t) => {
+        if (t && !noise(t)) segs.push(t);
+      });
+    }
+
+    // Name: a bold, heading or "name" part, else the link's words (when they aren't
+    // an address or "View profile"), else the first piece of the line.
+    const strong = li.querySelector('strong, b, h1, h2, h3, h4, h5, h6, .name, [class*="name"]');
+    let name = strong ? clean(strong.textContent).replace(/:$/, '') : '';
+    if (name && noise(name)) name = '';
+    if (!name && linkText && !noise(linkText)) name = linkText;
+    if (!name) name = segs[0] || '';
+    // How they are connected: what is left, e.g. "Mother", "Associate".
+    const connection = clean(segs.filter((t) => t !== name && !name.includes(t)).join(' '));
+
+    const kind = /associate|friend|co-?worker|colleague|neighbou?r|room-?mate|business|employe[re]/i.test(connection) &&
+      !/\b(mother|father|son|daughter|brother|sister|wife|husband|spouse|parent|child|aunt|uncle|cousin|niece|nephew|grand|in-law|relative)\b/i.test(connection)
+      ? 'associate' : 'relative';
+    return { name, connection, url, kind };
+  }).filter((r) => r.name || r.url);
+
+  if (count === null) count = list.length;
+  return { count, countText, list };
+}

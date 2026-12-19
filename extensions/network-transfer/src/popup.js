@@ -34,6 +34,13 @@ function rows(data) {
   });
 }
 
+// The Relatives and Associates read from the case's Profile Information page,
+// or null when that page has not been opened.
+function relatives(data) {
+  const r = data && data.relatives;
+  return r ? { count: r.count, list: r.list || [] } : null;
+}
+
 // The columns a network can fill: Match (its status on the case page),
 // Identifiers (from its Profile Summary) and Url (from its Profile Link box).
 function columns(r) {
@@ -45,8 +52,10 @@ function columns(r) {
 }
 
 function render(data) {
-  if (!data || !data.networks?.length) { listEl.innerHTML = ''; return; }
-  let html = '<div class="scroll"><table><tr><th>Network</th><th>Status</th></tr>';
+  if (!data || (!data.networks?.length && !data.relatives)) { listEl.innerHTML = ''; return; }
+  let html = relHtml(data);
+  if (!data.networks?.length) { listEl.innerHTML = html; return; }
+  html += '<div class="scroll"><table><tr><th>Network</th><th>Status</th></tr>';
   for (const r of rows(data)) {
     const cols = columns(r), filled = cols.filter((c) => c[1]).map((c) => c[0]);
     const dot = r.mark === 'yellow' ? '<span class="dot ylw">●</span>' : '<span class="dot yes">●</span>';
@@ -57,6 +66,22 @@ function render(data) {
     html += `<tr title="${esc(r.matchStatus)}"><td>${dot}${esc(r.network)}${profileLink(r.profileUrl)}<small>${esc(r.matchStatus)}</small></td><td>${status}</td></tr>`;
   }
   listEl.innerHTML = html + '</table></div>';
+}
+
+// One line for the relatives: how many, with each name linked to its profile,
+// or a link to open the Profile Information page when it has not been read yet.
+function relHtml(data) {
+  const r = data.relatives;
+  if (!r) {
+    const url = `https://next.socialmediareportbuilder.com/webform/${encodeURIComponent(data.caseId)}/profile_information`;
+    return `<div class="rels">Relatives: <span class="part">not read yet</span> · <a href="${esc(url)}" target="_blank">open Profile Information</a></div>`;
+  }
+  const list = r.list || [];
+  if (!list.length) return `<div class="rels">Relatives: <span class="done">none found</span></div>`;
+  const names = list.map((p) => (/^https?:\/\//i.test(p.url || '') ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a>` : esc(p.name)) +
+    (p.connection ? ` <small>(${esc(p.connection)})</small>` : ''));
+  const short = r.count && r.count !== list.length ? ` <span class="part">(page says ${esc(r.count)})</span>` : '';
+  return `<div class="rels">Relatives: <b>${list.length}</b>${short} · ${names.join(', ')}</div>`;
 }
 
 // A small person-in-a-circle icon beside the network name that opens its Profile URL.
@@ -86,7 +111,7 @@ async function load() {
   builderTab = isBuilder(tab?.url) ? tab : null;
   document.getElementById('send').hidden = !builderTab;
   document.getElementById('copy').hidden = !!builderTab;
-  const all = Object.values(scans).filter((x) => x && x.networks)
+  const all = Object.values(scans).filter((x) => x && (x.networks || x.relatives))
     .sort((a, b) => String(b.scannedAt || '').localeCompare(String(a.scannedAt || '')));
   pick.hidden = !builderTab || !all.length;
   pick.innerHTML = all.map((x) => `<option value="${esc(x.caseId)}"${shown && x.caseId === shown.caseId ? ' selected' : ''}>${esc(x.caseId)}${x.subject ? ' - ' + esc(x.subject) : ''}</option>`).join('');
@@ -101,14 +126,15 @@ function showCase() {
   } else {
     const all = rows(shown);
     const done = all.filter((r) => columns(r).every((c) => c[1])).length;
-    statusEl.textContent = `Case ${shown.caseId}: ${all.length} networks, ${done} complete.`;
+    const rel = shown.relatives ? `, ${(shown.relatives.list || []).length} relatives` : '';
+    statusEl.textContent = `Case ${shown.caseId}: ${all.length} networks, ${done} complete${rel}.`;
   }
   render(shown);
 }
 
 document.getElementById('send').addEventListener('click', async () => {
   if (!shown) { statusEl.textContent = 'Nothing saved yet.'; return; }
-  const out = { caseId: shown.caseId, subject: shown.subject, networks: rows(shown) };
+  const out = { caseId: shown.caseId, subject: shown.subject, networks: rows(shown), relatives: relatives(shown) };
   try {
     const res = await chrome.tabs.sendMessage(builderTab.id, { type: 'network-transfer:send', scan: out });
     statusEl.textContent = res && res.ok ? `Sent ${shown.caseId}${shown.subject ? ' - ' + shown.subject : ''} to the Summary Builder as a new report.` : 'The Summary Builder did not answer. Reload it and try again.';
@@ -119,7 +145,7 @@ document.getElementById('send').addEventListener('click', async () => {
 
 document.getElementById('copy').addEventListener('click', async () => {
   if (!shown) { statusEl.textContent = 'Nothing saved yet.'; return; }
-  const out = { caseId: shown.caseId, subject: shown.subject, networks: rows(shown) };
+  const out = { caseId: shown.caseId, subject: shown.subject, networks: rows(shown), relatives: relatives(shown) };
   await navigator.clipboard.writeText(JSON.stringify(out, null, 2));
   statusEl.textContent = 'Copied to clipboard.';
 });
