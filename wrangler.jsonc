@@ -1,0 +1,16 @@
+// Cloudflare Workers config for the site. It matches what Cloudflare's build set up on its own
+// (a static site served from the repo root), plus an empty "previews" block, which
+// `npx wrangler preview` needs to build previews for pull requests.
+{
+  "name": "workwebtools",
+  "compatibility_date": "2026-12-16",
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "."
+  },
+  // Keep any variables set in the Cloudflare dashboard.
+  "keep_vars": true,
+  "previews": {}
+}
