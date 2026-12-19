@@ -1547,22 +1547,48 @@ function loadScriptOnce(src) {
 }
 
 let gdriveToken = null; // { value, expiresAt }
+let gdriveClient = null;
+let gdrivePending = null; // { resolve, reject } for the sign-in in progress
 
-function getDriveToken() {
-    if (gdriveToken && Date.now() < gdriveToken.expiresAt - 60000) return Promise.resolve(gdriveToken.value);
-    return loadScriptOnce('https://accounts.google.com/gsi/client').then(() => new Promise((resolve, reject) => {
-        const client = google.accounts.oauth2.initTokenClient({
+// Google's sign-in popup is only allowed straight from a click, so the sign-in
+// library is loaded with the page and the popup is requested inside the click.
+function initDriveClient() {
+    if (!gdriveReady() || gdriveClient) return Promise.resolve();
+    return loadScriptOnce('https://accounts.google.com/gsi/client').then(() => {
+        gdriveClient = google.accounts.oauth2.initTokenClient({
             client_id: GDRIVE.clientId,
             scope: GDRIVE.scope,
             callback: (resp) => {
-                if (resp.error) return reject(new Error(resp.error_description || resp.error));
+                const pending = gdrivePending; gdrivePending = null;
+                if (!pending) return;
+                if (resp.error) return pending.reject(new Error(resp.error_description || resp.error));
                 gdriveToken = { value: resp.access_token, expiresAt: Date.now() + (resp.expires_in || 3600) * 1000 };
-                resolve(gdriveToken.value);
+                pending.resolve(gdriveToken.value);
             },
-            error_callback: (err) => reject(new Error(err && err.type === 'popup_closed' ? 'Sign-in was closed.' : 'Google sign-in failed.')),
+            error_callback: (err) => {
+                const pending = gdrivePending; gdrivePending = null;
+                if (!pending) return;
+                const type = err && err.type;
+                pending.reject(new Error(
+                    type === 'popup_closed' ? 'The Google sign-in window was closed.' :
+                    type === 'popup_failed_to_open' ? 'The Google sign-in window was blocked. Allow pop-ups for this site and try again.' :
+                    'Google sign-in failed' + (type ? ` (${type})` : '') + '.'));
+            },
         });
-        client.requestAccessToken();
-    }));
+    });
+}
+if (gdriveReady()) initDriveClient().catch(() => { /* retried on click */ });
+
+// Call this synchronously from the click handler.
+function getDriveToken() {
+    if (gdriveToken && Date.now() < gdriveToken.expiresAt - 60000) return Promise.resolve(gdriveToken.value);
+    if (!gdriveClient) {
+        return initDriveClient().then(() => Promise.reject(new Error('Google sign-in was still loading. Click the button again.')));
+    }
+    return new Promise((resolve, reject) => {
+        gdrivePending = { resolve, reject };
+        gdriveClient.requestAccessToken();
+    });
 }
 
 async function gapiFetch(url, token, options = {}) {
@@ -1644,12 +1670,16 @@ async function saveToGoogleDrive(formData, btn) {
         alert('Saving to Google Drive is not set up on this site yet.');
         return;
     }
+    if (btn.dataset.sheetUrl) { // the last copy is ready: this click opens it
+        window.open(btn.dataset.sheetUrl, '_blank');
+        return;
+    }
+    const tokenPromise = getDriveToken(); // first, while the click still allows a popup
     const label = btn.textContent;
-    const win = window.open('', '_blank'); // opened now so the browser doesn't block it later
     btn.disabled = true;
-    btn.textContent = 'Saving to Drive…';
+    btn.textContent = 'Copying…';
     try {
-        const token = await getDriveToken();
+        const token = await tokenPromise;
         const name = `Search Strings - ${formData.fullName}`;
         const copy = await copyTemplate(token, name);
         const values = templateColumn(formData).map(v => [v]);
@@ -1658,14 +1688,19 @@ async function saveToGoogleDrive(formData, btn) {
             body: JSON.stringify({ values }),
         });
         const url = `https://docs.google.com/spreadsheets/d/${copy.id}/edit`;
-        if (win) win.location.href = url; else window.open(url, '_blank');
-        showToast('Saved to your Google Drive');
+        showToast('Copied to your Google Drive');
+        btn.disabled = false;
+        if (!window.open(url, '_blank')) {
+            // The browser blocked the new tab: let the next click open it
+            btn.dataset.sheetUrl = url;
+            btn.textContent = 'Open my Google Sheet';
+            return;
+        }
+        btn.textContent = label;
     } catch (e) {
-        if (win) win.close();
-        alert('Could not save to Google Drive: ' + e.message);
-    } finally {
         btn.disabled = false;
         btn.textContent = label;
+        alert('Could not copy to Google Sheet: ' + e.message);
     }
 }
 
