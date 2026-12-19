@@ -417,7 +417,9 @@ svg { stroke-width: 2.1; }
 
 /* masthead */
 .masthead { border-bottom: 1px solid var(--t-rule); background: var(--t-canvas); }
-.brand-mark { background: #000; border-radius: 50%; }
+/* the WWT mark: the same black chip leads every page of the site and links home */
+.wwt { display: grid; place-items: center; height: 30px; padding: 0 8px; border-radius: 8px; background: #000; color: var(--t-hi); font: 900 12.5px/1 var(--t-font); letter-spacing: .02em; text-decoration: none; flex: none; }
+.wwt:focus-visible { outline: 3px solid var(--t-focus); outline-offset: 2px; }
 .brand { font-weight: 900; font-size: 18px; letter-spacing: -0.02em; text-transform: uppercase; }
 .subtitle { color: var(--ink-2); }
 .workspace { padding-top: 16px; }
@@ -468,6 +470,7 @@ dialog::backdrop { background: rgba(0,0,0,.4); backdrop-filter: none; }
 dialog h2 { font-weight: 800; font-size: 22px; letter-spacing: -0.02em; }
 .blocklist-lock[data-locked="true"] { background: var(--t-hi); color: #000; }
 @media (max-width: 715px) { .brand { font-size: 16px; } }
+@media (max-width: 440px) { .wwt { height: 26px; padding: 0 6px; font-size: 11px; } .brand { font-size: 14px; } .identity { gap: 8px; } }
 @media (max-width: 480px) { .subtitle { display: none; } }
 </style>
 </head>
@@ -517,7 +520,7 @@ dialog h2 { font-weight: 800; font-size: 22px; letter-spacing: -0.02em; }
   </svg>
   <header class="masthead">
     <div class="identity">
-      <div class="brand-mark"><svg><use href="#i-book"/></svg></div>
+      <a class="wwt" href="../" title="Work Web Tools home" aria-label="Work Web Tools home">WWT</a>
       <div class="identity-text"><div class="brand">TLO - CLEANER</div><div class="subtitle">Comprehensive Report Cleaner</div></div>
     </div>
     <div class="file-info"><span class="file-icon"><svg aria-hidden="true"><use href="#i-file"/></svg></span><span id="file-name">No PDF open</span></div>

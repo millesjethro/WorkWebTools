@@ -587,6 +587,20 @@
 #copyToast { background: #000; border-radius: 999px; }
 #lockedBanner { background: var(--t-hi); color: #000; border-bottom-color: #000; }
 footer { border-top-color: var(--t-rule); background: var(--t-canvas); }
+
+/* site bar: the WWT mark leads every page of the site and links home, like the home page */
+.brand svg { display: none; }
+.brand::before { content: "WWT"; display: grid; place-items: center; height: 30px; padding: 0 8px; border-radius: 8px; background: #000; color: var(--t-hi); font: 900 12.5px/1 var(--t-font); letter-spacing: .02em; flex: none; }
+.brand-text h1 { font-size: 18px; line-height: 1; letter-spacing: -0.02em; }
+.brand-text p { margin-top: 4px; }
+.top-nav a { min-height: 36px; display: inline-flex; align-items: center; font-weight: 600; }
+
+/* results heading and empty state */
+.main-head h2 { font-size: clamp(26px, 3vw, 34px); line-height: 1; letter-spacing: -0.035em; margin-bottom: 8px; }
+.empty-state { border: 1px solid var(--t-line); background: var(--t-surface); padding: 32px 32px 34px; }
+.empty-state strong { font-size: 20px; font-weight: 900; letter-spacing: -0.02em; text-transform: uppercase; margin-bottom: 8px; }
+.result-group summary .count { background: var(--t-surface); }
+@media (max-width: 680px) { .brand-text p { display: none; } }
 </style>
 </head>
 <body>

@@ -7,61 +7,178 @@
   <link rel="stylesheet" href="assets/theme.css">
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--t-canvas); color: var(--t-ink); font: 15px/1.45 var(--t-font); }
+    html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+    body { margin: 0; background: var(--t-canvas); color: var(--t-ink); font: 15px/1.5 var(--t-font); -webkit-font-smoothing: antialiased; }
     :focus-visible { outline: 3px solid var(--t-focus); outline-offset: 2px; }
-    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+    a { color: inherit; }
+    .wrap { max-width: 1160px; margin: 0 auto; padding: 0 clamp(18px, 4vw, 40px); }
     svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
-    .topbar { display: flex; align-items: center; gap: 12px; padding: 22px 0 18px; border-bottom: 1px solid var(--t-rule); }
-    .tag { border: 1px solid var(--t-ink); border-radius: 6px; padding: 2px 8px; font-size: 13px; font-weight: 600; }
-    .topbar strong { flex: 1; font-size: 15px; }
-    .topbar span { color: var(--t-ink-2); font-size: 13.5px; }
-    header { padding: 44px 0 30px; }
-    h1 { margin: 0; font-size: clamp(36px, 6vw, 60px); line-height: .95; font-weight: 900; letter-spacing: -0.03em; text-transform: uppercase; }
-    header p { margin: 14px 0 0; color: var(--t-ink-2); max-width: 52ch; font-size: 16px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; padding-bottom: 48px; }
-    .section-head { display: flex; align-items: baseline; gap: 12px; margin: 0 0 16px; padding-top: 6px; border-top: 1px solid var(--t-rule); }
-    .section-head h2 { margin: 18px 0 0; font-size: 26px; font-weight: 900; letter-spacing: -0.02em; text-transform: uppercase; }
-    .section-head span { color: var(--t-ink-2); font-size: 13.5px; }
-    .logo { width: 44px; height: 44px; border-radius: 10px; }
-    .meta { color: var(--t-ink-2); font-size: 13px; font-weight: 600; }
-    a.open { text-decoration: none; }
-    .tool .steps { margin: 0; padding-left: 18px; color: var(--t-ink-2); font-size: 13px; }
-    .tool { display: flex; flex-direction: column; gap: 10px; padding: 24px; background: var(--t-surface); border: 1px solid var(--t-line); border-radius: var(--t-r-card); color: inherit; text-decoration: none; transition: border-color .12s, box-shadow .12s; }
-    .tool:hover { border-color: #000; box-shadow: inset 0 0 0 1px #000; }
-    .tool-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .num { font-size: 40px; line-height: .8; font-weight: 900; color: transparent; -webkit-text-stroke: 1.5px #000; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
-    .tool:hover .num { color: var(--t-hi); }
-    .icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--t-line); background: var(--t-surface); }
-    .tool h2 { margin: 12px 0 0; font-size: 22px; line-height: 1.05; font-weight: 900; letter-spacing: -0.02em; text-transform: uppercase; }
-    .tool p { margin: 0; color: var(--t-ink-2); font-size: 14px; }
-    .open { margin-top: auto; align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 16px; border-radius: 999px; background: #000; color: #fff; font-weight: 600; font-size: 14px; }
-    .tool:hover .open { background: #2B2B2B; }
-    .tool.off { cursor: not-allowed; background: var(--t-line-soft); }
-    .tool.off:hover { border-color: var(--t-line); box-shadow: none; }
-    .tool.off h2, .tool.off p, .tool.off .tool-head { opacity: .55; }
-    .badge { margin-top: auto; align-self: flex-start; display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px; background: var(--t-hi); color: #000; border: 1px solid #000; font-weight: 700; font-size: 14px; }
-    .soon { border-style: dashed; background: transparent; justify-content: center; align-items: center; text-align: center; color: var(--t-ink-2); min-height: 200px; font-weight: 600; }
-    footer { border-top: 1px solid var(--t-rule); color: var(--t-ink-2); font-size: 13px; padding: 18px 0 32px; }
-    @media (prefers-reduced-motion: reduce) { .tool { transition: none; } }
+
+    /* site bar: the same strip sits on every tool page */
+    .sitebar { position: sticky; top: 0; z-index: 5; background: rgba(232, 232, 230, .92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--t-rule); }
+    .sitebar .wrap { display: flex; align-items: center; gap: 12px; height: 60px; }
+    .mark { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 800; letter-spacing: -0.01em; }
+    .mark b { display: grid; place-items: center; height: 30px; padding: 0 8px; border-radius: 8px; background: #000; color: var(--t-hi); font-size: 12.5px; font-weight: 900; letter-spacing: .02em; }
+    .jump { margin-left: auto; display: flex; gap: 4px; }
+    .jump a { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 14px; color: var(--t-ink-2); }
+    .jump a:hover { background: var(--t-surface); color: #000; }
+    .jump small { font-size: 12px; font-weight: 700; color: var(--t-ink-2); }
+
+    /* hero */
+    .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 32px 48px; align-items: end; padding: clamp(40px, 8vw, 88px) 0 clamp(36px, 6vw, 64px); }
+    h1 { margin: 0; font-size: clamp(54px, 11.5vw, 150px); line-height: .84; font-weight: 900; letter-spacing: -0.055em; text-transform: uppercase; }
+    h1 span { display: block; }
+    .hero-side { display: flex; flex-direction: column; gap: 18px; padding-bottom: 6px; }
+    .hero-side p { margin: 0; font-size: 17px; line-height: 1.45; max-width: 34ch; }
+    .local { display: flex; gap: 10px; align-items: flex-start; padding-top: 16px; border-top: 1px solid var(--t-ink); font-size: 14px; color: var(--t-ink-2); }
+    .local svg { width: 18px; height: 18px; margin-top: 1px; color: #000; }
+    .credit { font-size: 14px; color: var(--t-ink-2); }
+    .credit strong { color: #000; font-weight: 700; }
+
+    /* sections */
+    section { padding: 0 0 clamp(48px, 7vw, 80px); }
+    .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 14px 0 18px; border-top: 2px solid #000; }
+    .sec-head h2 { margin: 0; font-size: clamp(26px, 3.4vw, 36px); line-height: 1; font-weight: 900; letter-spacing: -0.035em; text-transform: uppercase; }
+    .sec-head p { margin: 0; color: var(--t-ink-2); font-size: 14px; }
+
+    /* tool directory: one row per tool, highlighter sweep on hover */
+    .directory { list-style: none; margin: 0; padding: 0; background: var(--t-surface); border: 1px solid var(--t-line); border-radius: var(--t-r-card); overflow: hidden; }
+    .directory > li + li { border-top: 1px solid var(--t-rule); }
+    .entry { position: relative; display: grid; grid-template-columns: 52px minmax(0, 1.1fr) minmax(0, 1fr) auto; align-items: center; gap: 24px; padding: 26px 28px; color: inherit; text-decoration: none;
+      background: linear-gradient(var(--t-hi), var(--t-hi)) no-repeat left / 0% 100%; transition: background-size .35s cubic-bezier(.2, .7, .2, 1); }
+    a.entry:hover, a.entry:focus-visible { background-size: 100% 100%; }
+    a.entry:focus-visible { outline-offset: -3px; }
+    .glyph { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; border: 1.5px solid #000; background: var(--t-surface); }
+    .glyph svg { width: 22px; height: 22px; }
+    .entry h3 { margin: 0; font-size: clamp(22px, 2.6vw, 30px); line-height: .98; font-weight: 900; letter-spacing: -0.035em; text-transform: uppercase; }
+    .entry p { margin: 0; color: var(--t-ink-2); font-size: 15px; max-width: 46ch; }
+    a.entry:hover p { color: #000; }
+    .go { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; background: #000; color: #fff; font-weight: 600; font-size: 14px; white-space: nowrap; }
+    .go svg { width: 18px; height: 18px; transition: transform .2s; }
+    a.entry:hover .go svg { transform: translateX(3px); }
+    .entry.off { background: var(--t-line-soft); cursor: not-allowed; }
+    .entry.off .glyph, .entry.off h3, .entry.off p { opacity: .5; }
+    .badge { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--t-hi); border: 1px solid #000; font-weight: 700; font-size: 14px; white-space: nowrap; }
+    .later { padding: 16px 28px; color: var(--t-ink-2); font-size: 14px; background: var(--t-canvas); }
+
+    /* extensions: install steps beside the list */
+    .split { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+    .howto { position: sticky; top: 84px; padding: 22px 24px 24px; border-radius: var(--t-r-card); background: #000; color: #fff; }
+    .howto h3 { margin: 0 0 4px; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
+    .howto > p { margin: 0 0 16px; color: #BDBDB8; font-size: 13.5px; }
+    .howto ol { list-style: none; margin: 0; padding: 0; counter-reset: s; display: grid; gap: 14px; }
+    .howto li { counter-increment: s; position: relative; min-height: 30px; padding: 5px 0 0 42px; font-size: 14px; line-height: 1.4; }
+    .howto li::before { content: counter(s); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--t-hi); color: #000; font-weight: 900; font-size: 14px; }
+    .howto code { font: inherit; font-weight: 700; color: var(--t-hi); }
+    .ext { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 18px; align-items: start; padding: 22px 24px; }
+    .ext img { width: 48px; height: 48px; border-radius: 11px; }
+    .ext h3 { margin: 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 19px; line-height: 1.1; font-weight: 900; letter-spacing: -0.02em; text-transform: uppercase; }
+    .ver { font-size: 12.5px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--t-ink-2); }
+    .ext p { margin: 6px 0 0; color: var(--t-ink-2); font-size: 14px; max-width: 62ch; }
+    .pair { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 3px 10px 3px 8px; border-radius: 999px; background: var(--t-canvas); font-size: 12.5px; font-weight: 600; color: #000; }
+    .pair svg { width: 14px; height: 14px; }
+    .dl { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1.5px solid #000; background: var(--t-surface); color: #000; font-weight: 600; font-size: 14px; text-decoration: none; white-space: nowrap; }
+    .dl svg { width: 18px; height: 18px; }
+    .dl:hover { background: var(--t-hi); }
+    .dl.solid { background: #000; color: #fff; }
+    .dl.solid:hover { background: #2B2B2B; }
+
+    /* desktop app */
+    .app { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; }
+    .app-main { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 18px; align-content: start; padding: 26px 28px; }
+    .app-main h3 { margin: 0; font-size: clamp(22px, 2.6vw, 30px); line-height: .98; font-weight: 900; letter-spacing: -0.035em; text-transform: uppercase; }
+    .app-main .ver { display: block; margin-top: 8px; }
+    .app-main p { margin: 12px 0 18px; color: var(--t-ink-2); font-size: 15px; max-width: 62ch; }
+    .app .howto { position: static; }
+
+    footer { border-top: 1px solid var(--t-rule); }
+    footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 20px clamp(18px, 4vw, 40px) 36px; color: var(--t-ink-2); font-size: 13.5px; }
+    footer a { text-decoration: none; font-weight: 600; }
+    footer a:hover { text-decoration: underline; }
+
+    @media (max-width: 900px) {
+      .hero, .split, .app { grid-template-columns: 1fr; }
+      .howto { position: static; }
+      .entry { grid-template-columns: 52px minmax(0, 1fr) auto; }
+      .entry p { grid-column: 2 / 3; grid-row: 2; }
+      .entry .go, .entry .badge { grid-column: 3; grid-row: 1 / 3; }
+      .entry { row-gap: 8px; }
+    }
+    @media (max-width: 600px) {
+      .mark span { display: none; }
+      .jump small { display: none; }
+      .jump a { padding: 0 10px; }
+      .entry { grid-template-columns: 44px minmax(0, 1fr); padding: 22px 20px; gap: 8px 16px; }
+      .glyph { width: 44px; height: 44px; }
+      .entry p { grid-column: 1 / -1; grid-row: auto; }
+      .entry .go, .entry .badge { grid-column: 1 / -1; grid-row: auto; justify-self: start; margin-top: 8px; }
+      .later { padding: 14px 20px; }
+      .ext { grid-template-columns: 40px minmax(0, 1fr); padding: 20px; gap: 14px; }
+      .ext img { width: 40px; height: 40px; border-radius: 9px; }
+      .ext .dl { grid-column: 2; justify-self: start; }
+      .app-main { grid-template-columns: 1fr; padding: 22px 20px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .entry, .go svg { transition: none; }
+    }
   </style>
 </head>
 <body>
+  <header class="sitebar">
+    <div class="wrap">
+      <a class="mark" href="./" aria-label="Work Web Tools home"><b>WWT</b><span>Work Web Tools</span></a>
+      <nav class="jump" aria-label="Sections">
+        <a href="#tools-sec"><span>Tools</span><small id="n-tools"></small></a>
+        <a href="#ext-sec"><span>Extensions</span><small id="n-ext"></small></a>
+        <a href="#apps-sec"><span>Apps</span><small id="n-apps"></small></a>
+      </nav>
+    </div>
+  </header>
+
   <div class="wrap">
-    <div class="topbar"><span class="tag">WWT</span><strong>Home</strong></div>
-    <header>
-      <h1>Work Web Tools</h1>
-      <p>Browser tools for everyday report work. Files you open stay on your computer.</p>
+    <header class="hero">
+      <h1><span>Work</span><span>web</span><span>tools</span></h1>
+      <div class="hero-side">
+        <p>Browser tools, extensions and apps for everyday report work.</p>
+        <p class="credit">Made by <strong>Milles Jethro Del Rosario</strong></p>
+        <p class="local"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Files you open stay on your computer. Nothing is uploaded.</p>
+      </div>
     </header>
+
     <main>
-      <div class="section-head"><h2>Tools</h2><span>Open in your browser</span></div>
-      <div class="grid" id="tools"></div>
-      <div class="section-head"><h2>Extensions</h2><span>Add to Chrome or Edge</span></div>
-      <div class="grid" id="extensions"></div>
-      <div class="section-head"><h2>Desktop apps</h2><span>Download and run on Windows</span></div>
-      <div class="grid" id="apps"></div>
+      <section id="tools-sec" aria-labelledby="h-tools">
+        <div class="sec-head"><h2 id="h-tools">Tools</h2><p>Open in your browser, nothing to install</p></div>
+        <ul class="directory" id="tools"></ul>
+      </section>
+
+      <section id="ext-sec" aria-labelledby="h-ext">
+        <div class="sec-head"><h2 id="h-ext">Extensions</h2><p>For Chrome or Edge</p></div>
+        <div class="split">
+          <ul class="directory" id="extensions"></ul>
+          <aside class="howto" aria-labelledby="h-install">
+            <h3 id="h-install">Install an extension</h3>
+            <p>The same three steps for every one.</p>
+            <ol>
+              <li>Download its ZIP and unzip it.</li>
+              <li>Open <code>chrome://extensions</code> and turn on Developer mode.</li>
+              <li>Click Load unpacked and pick the unzipped folder.</li>
+            </ol>
+          </aside>
+        </div>
+      </section>
+
+      <section id="apps-sec" aria-labelledby="h-apps">
+        <div class="sec-head"><h2 id="h-apps">Desktop apps</h2><p>Download and run on Windows</p></div>
+        <div id="apps"></div>
+      </section>
     </main>
-    <footer>Made by Milles Jethro Del Rosario</footer>
   </div>
+
+  <footer>
+    <div class="wrap"><span>Work Web Tools, made by Milles Jethro Del Rosario</span><a href="#top" onclick="window.scrollTo({ top: 0 }); return false;">Back to top</a></div>
+  </footer>
+
   <script>
     {
       // To add a tool: put it in its own folder (e.g. my-tool/index.html) and add an entry here.
@@ -86,19 +203,22 @@
         },
       ];
       const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-      document.getElementById('tools').innerHTML = tools.map((t, i) => t.maintenance ? `
-        <div class="tool off" aria-disabled="true">
-          <span class="tool-head"><span class="num">${String(i + 1).padStart(2, '0')}</span><span class="icon"><svg viewBox="0 0 24 24">${t.icon}</svg></span></span>
-          <h2>${esc(t.name)}</h2>
+      const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+      const down = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
+      const link = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>';
+      document.getElementById('tools').innerHTML = tools.map((t) => t.maintenance ? `
+        <li><div class="entry off" aria-disabled="true">
+          <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${t.icon}</svg></span>
+          <h3>${esc(t.name)}</h3>
           <p>${esc(t.about)}</p>
           <span class="badge">Under Maintenance</span>
-        </div>` : `
-        <a class="tool" href="${esc(t.href)}">
-          <span class="tool-head"><span class="num">${String(i + 1).padStart(2, '0')}</span><span class="icon"><svg viewBox="0 0 24 24">${t.icon}</svg></span></span>
-          <h2>${esc(t.name)}</h2>
+        </div></li>` : `
+        <li><a class="entry" href="${esc(t.href)}">
+          <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${t.icon}</svg></span>
+          <h3>${esc(t.name)}</h3>
           <p>${esc(t.about)}</p>
-          <span class="open">Open tool <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-        </a>`).join('') + '<div class="tool soon">More tools coming soon</div>';
+          <span class="go">Open tool ${arrow}</span>
+        </a></li>`).join('') + '<li class="later">More tools are on the way.</li>';
 
       // To add or update an extension: its files live in extensions/<folder>/src. Bump the version in
       // src/manifest.json, run extensions/build.sh to rebuild extensions/<folder>/<folder>.zip, and update its entry here.
@@ -117,14 +237,15 @@
           about: 'Highlights every https:// link on a page and opens a clicked link in a new tab beside the current one. Shift+C opens selected URLs.' },
       ];
       document.getElementById('extensions').innerHTML = extensions.map((x) => `
-        <div class="tool">
-          <span class="tool-head"><img class="logo" src="extensions/${esc(x.folder)}/icon128.png" alt=""><span class="meta">v${esc(x.version)}</span></span>
-          <h2>${esc(x.name)}</h2>
-          <p>${esc(x.about)}</p>
-          ${x.worksWith ? `<p class="meta">Works with: ${esc(x.worksWith)}</p>` : ''}
-          <ol class="steps"><li>Download and unzip it.</li><li>Open chrome://extensions and turn on Developer mode.</li><li>Click Load unpacked and pick the unzipped folder.</li></ol>
-          <a class="open" href="extensions/${esc(x.folder)}/${esc(x.folder)}.zip" download>Download <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></a>
-        </div>`).join('') + '<div class="tool soon">More extensions coming soon</div>';
+        <li class="ext">
+          <img src="extensions/${esc(x.folder)}/icon128.png" alt="">
+          <div>
+            <h3>${esc(x.name)} <span class="ver">v${esc(x.version)}</span></h3>
+            <p>${esc(x.about)}</p>
+            ${x.worksWith ? `<span class="pair">${link}Works with ${esc(x.worksWith)}</span>` : ''}
+          </div>
+          <a class="dl" href="extensions/${esc(x.folder)}/${esc(x.folder)}.zip" download aria-label="Download ${esc(x.name)}">Download ${down}</a>
+        </li>`).join('') + '<li class="later">More extensions are on the way.</li>';
 
       // Desktop apps are too big for this site (over 25 MB), so each downloads from a GitHub release of this repo:
       // https://github.com/millesjethro/WorkWebTools/releases/download/<tag>/<file>
@@ -135,13 +256,26 @@
       ];
       const appIcon = '<path d="M4 5h16v11H4zM9 20h6M12 16v4"/><path d="M12 7.5v5M9.8 10.5l2.2 2.2 2.2-2.2"/>';
       document.getElementById('apps').innerHTML = apps.map((x) => `
-        <div class="tool">
-          <span class="tool-head"><span class="icon"><svg viewBox="0 0 24 24">${appIcon}</svg></span><span class="meta">v${esc(x.version)} · Windows · ${esc(x.size)}</span></span>
-          <h2>${esc(x.name)}</h2>
-          <p>${esc(x.about)}</p>
-          <ol class="steps">${x.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
-          <a class="open" href="https://github.com/millesjethro/WorkWebTools/releases/download/${esc(x.tag)}/${esc(x.file)}">Download <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></a>
-        </div>`).join('') + '<div class="tool soon">More apps coming soon</div>';
+        <div class="app">
+          <div class="directory app-main">
+            <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${appIcon}</svg></span>
+            <div>
+              <h3>${esc(x.name)}</h3>
+              <span class="ver">v${esc(x.version)}, Windows, ${esc(x.size)}</span>
+              <p>${esc(x.about)}</p>
+              <a class="dl solid" href="https://github.com/millesjethro/WorkWebTools/releases/download/${esc(x.tag)}/${esc(x.file)}">Download ${down}</a>
+            </div>
+          </div>
+          <aside class="howto" aria-label="Set up ${esc(x.name)}">
+            <h3>Set it up</h3>
+            <p>Once, after downloading.</p>
+            <ol>${x.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
+          </aside>
+        </div>`).join('');
+
+      document.getElementById('n-tools').textContent = tools.length;
+      document.getElementById('n-ext').textContent = extensions.length;
+      document.getElementById('n-apps').textContent = apps.length;
     }
   </script>
 </body>
